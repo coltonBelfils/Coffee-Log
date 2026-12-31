@@ -224,9 +224,16 @@ func (s *MenuStore) UpdateMenuItem(ctx context.Context, expectedVersion int, ite
 	return &item, nil
 }
 
-// DeleteMenuItem deletes a menu item row.
+// DeleteMenuItem deletes a menu item and removes it from every list. list_items references its
+// target by (type, id) without a foreign key, so nothing cascades.
 func (s *MenuStore) DeleteMenuItem(ctx context.Context, itemID string) error {
-	res, err := s.db.ExecContext(ctx, `DELETE FROM menu_items WHERE id = ?`, itemID)
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return fmt.Errorf("begin delete menu item tx: %w", err)
+	}
+	defer func() { _ = tx.Rollback() }()
+
+	res, err := tx.ExecContext(ctx, `DELETE FROM menu_items WHERE id = ?`, itemID)
 	if err != nil {
 		return fmt.Errorf("delete menu item: %w", err)
 	}
@@ -236,6 +243,14 @@ func (s *MenuStore) DeleteMenuItem(ctx context.Context, itemID string) error {
 	}
 	if n == 0 {
 		return store.ErrNotFound
+	}
+	if _, err := tx.ExecContext(ctx, `
+		DELETE FROM list_items WHERE target_type = ? AND target_id = ?
+	`, store.EntityMenuItem, itemID); err != nil {
+		return fmt.Errorf("remove deleted menu item from lists: %w", err)
+	}
+	if err := tx.Commit(); err != nil {
+		return fmt.Errorf("commit delete menu item tx: %w", err)
 	}
 	return nil
 }

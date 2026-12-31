@@ -83,8 +83,8 @@ func TestShopStoreCRUDHoursAndRevisions(t *testing.T) {
 		t.Fatalf("unexpected updated shop after hours: v=%d hours=%d", updated.Version, len(updated.Hours))
 	}
 
-	revs, _, err := ss.ListShopRevisions(ctx, created.ID, 10, nil)
+	revs, _, err := NewRevisionStore(db).ListRevisions(ctx, store.EntityShop, created.ID, 10, nil)
 	if err != nil || len(revs) != 2 || revs[0].Version != 2 || revs[1].Version != 1 {
-		t.Fatalf("ListShopRevisions = %+v, err=%v", revs, err)
+		t.Fatalf("ListRevisions = %+v, err=%v", revs, err)
 	}
 }

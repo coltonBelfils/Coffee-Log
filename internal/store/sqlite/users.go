@@ -373,6 +373,24 @@ func (s *AuthStore) ListInvites(ctx context.Context) ([]store.Invite, error) {
 	return invites, nil
 }
 
+// RevokeInvite marks an invite unusable. Revoking twice keeps the original revocation time.
+func (s *AuthStore) RevokeInvite(ctx context.Context, inviteID string, now time.Time) error {
+	res, err := s.db.ExecContext(ctx, `
+		UPDATE invites SET revoked_at = COALESCE(revoked_at, ?) WHERE id = ?
+	`, formatTime(now), inviteID)
+	if err != nil {
+		return fmt.Errorf("revoke invite: %w", err)
+	}
+	n, err := res.RowsAffected()
+	if err != nil {
+		return fmt.Errorf("revoke invite rows affected: %w", err)
+	}
+	if n == 0 {
+		return store.ErrNotFound
+	}
+	return nil
+}
+
 // RegisterWithInvite atomically consumes an active invite and inserts a new member user.
 func (s *AuthStore) RegisterWithInvite(ctx context.Context, codeHash string, now time.Time, user store.User) error {
 	tx, err := s.db.BeginTx(ctx, nil)

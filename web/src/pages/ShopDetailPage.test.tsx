@@ -3,6 +3,7 @@ import { render, screen } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { ShopDetailResponse, ShopReview, User } from "../api/client";
+import { emptyShopSummary } from "../test/fixtures";
 import { ShopDetailPage } from "./ShopDetailPage";
 
 const currentUser: User = {
@@ -31,6 +32,7 @@ const baseDetail: ShopDetailResponse = {
     updated_at: "2026-01-02T00:00:00Z",
   },
   review_summary: {
+    ...emptyShopSummary,
     review_count: 2,
     visit_count: 4,
     overall_rating: { low: 0, medium: 1, high: 1 },
@@ -42,6 +44,7 @@ const baseDetail: ShopDetailResponse = {
     id: "r1",
     shop_id: "shop-1",
     user_id: "u1",
+    author_display_name: "Owner",
     visibility: "public",
     overall_rating: 3,
     would_return: true,
@@ -72,6 +75,7 @@ const otherReview: ShopReview = {
   id: "r2",
   shop_id: "shop-1",
   user_id: "u2",
+  author_display_name: "Robin",
   visibility: "public",
   overall_rating: 2,
   coffee_quality: 3,

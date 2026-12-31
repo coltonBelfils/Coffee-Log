@@ -21,6 +21,7 @@ type Visit struct {
 	ShopName            string    `json:"shop_name,omitempty"`
 	ShopTimezone        *string   `json:"shop_timezone,omitempty"`
 	UserID              string    `json:"user_id"`
+	AuthorDisplayName   string    `json:"author_display_name"`
 	VisitedAt           time.Time `json:"visited_at"`
 	StayDuration        *string   `json:"stay_duration"`
 	WhatOrdered         *string   `json:"what_ordered"`

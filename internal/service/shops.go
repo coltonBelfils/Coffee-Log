@@ -426,36 +426,6 @@ func (s *ShopService) ReplaceShopHours(ctx context.Context, shopID string, expec
 	return saved, nil
 }
 
-// ListShopRevisions returns paginated audit revisions for a shop.
-func (s *ShopService) ListShopRevisions(ctx context.Context, shopID string, limit int, cursor string) ([]store.EntityRevision, string, error) {
-	var before *int
-	if strings.TrimSpace(cursor) != "" {
-		raw, err := base64.RawURLEncoding.DecodeString(cursor)
-		if err != nil {
-			return nil, "", &ValidationError{Fields: []FieldError{{Field: "cursor", Message: "invalid cursor"}}}
-		}
-		var payload struct {
-			V int `json:"v"`
-		}
-		if err := json.Unmarshal(raw, &payload); err != nil || payload.V < 1 {
-			return nil, "", &ValidationError{Fields: []FieldError{{Field: "cursor", Message: "invalid cursor"}}}
-		}
-		before = &payload.V
-	}
-
-	items, nextBefore, err := s.store.ListShopRevisions(ctx, shopID, limit, before)
-	if err != nil {
-		return nil, "", err
-	}
-	if nextBefore == nil {
-		return items, "", nil
-	}
-	b, _ := json.Marshal(struct {
-		V int `json:"v"`
-	}{V: *nextBefore})
-	return items, base64.RawURLEncoding.EncodeToString(b), nil
-}
-
 func validateShop(sh *store.Shop) *ValidationError {
 	var fields []FieldError
 	if sh.Name == "" || len(sh.Name) > 200 {

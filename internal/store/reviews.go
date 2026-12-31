@@ -20,6 +20,7 @@ type ShopReview struct {
 	ID                  string    `json:"id"`
 	ShopID              string    `json:"shop_id"`
 	UserID              string    `json:"user_id"`
+	AuthorDisplayName   string    `json:"author_display_name"`
 	Visibility          string    `json:"visibility"`
 	OverallRating       *int      `json:"overall_rating"`
 	CoffeeQuality       *int      `json:"coffee_quality"`
@@ -62,11 +63,37 @@ type ShopReviewSummary struct {
 	VisitCount          int          `json:"visit_count"`
 	OverallRating       CoarseCounts `json:"overall_rating"`
 	CoffeeQuality       CoarseCounts `json:"coffee_quality"`
+	Atmosphere     CoarseCounts `json:"atmosphere"`
+	SeatingComfort CoarseCounts `json:"seating_comfort"`
+	Workability    CoarseCounts `json:"workability"`
+	Service        CoarseCounts `json:"service"`
+	Value          CoarseCounts `json:"value"`
+	FoodAndMenu    CoarseCounts `json:"food_and_menu"`
 	WouldReturn         BinaryCounts `json:"would_return"`
 	WorthADetour        BinaryCounts `json:"worth_a_detour"`
 	NoiseLevel          CoarseCounts `json:"noise_level"`
 	SeatingAvailability CoarseCounts `json:"seating_availability"`
 	WifiReliability     CoarseCounts `json:"wifi_reliability"`
+
+	// ObservationsByTimeOfDay is nil when the shop's timezone cannot be resolved.
+	ObservationsByTimeOfDay *ObservationsByTimeOfDay `json:"observations_by_time_of_day"`
+}
+
+// ObservationSummary aggregates what public visits observed in one part of the day.
+// VisitCount counts only visits that recorded at least one observation.
+type ObservationSummary struct {
+	VisitCount          int          `json:"visit_count"`
+	NoiseLevel          CoarseCounts `json:"noise_level"`
+	SeatingAvailability CoarseCounts `json:"seating_availability"`
+	WifiReliability     CoarseCounts `json:"wifi_reliability"`
+}
+
+// ObservationsByTimeOfDay splits visit observations by the shop's local time:
+// morning 05:00-11:59, afternoon 12:00-16:59, evening 17:00-04:59.
+type ObservationsByTimeOfDay struct {
+	Morning   ObservationSummary `json:"morning"`
+	Afternoon ObservationSummary `json:"afternoon"`
+	Evening   ObservationSummary `json:"evening"`
 }
 
 // ShopReviewCursor encodes keyset pagination state for ListVisibleShopReviews (updated_at DESC, id DESC).
@@ -111,6 +138,7 @@ type BeanReview struct {
 	ID                   string    `json:"id"`
 	BeanID               string    `json:"bean_id"`
 	UserID               string    `json:"user_id"`
+	AuthorDisplayName    string    `json:"author_display_name"`
 	Visibility           string    `json:"visibility"`
 	OverallRating        *int      `json:"overall_rating"`
 	WouldBuyAgain        *bool     `json:"would_buy_again"`
@@ -142,16 +170,17 @@ type BeanReviewSummary struct {
 
 // MenuItemReview represents a Layer 2 living review for a specific menu offering.
 type MenuItemReview struct {
-	ID              string    `json:"id"`
-	MenuItemID      string    `json:"menu_item_id"`
-	UserID          string    `json:"user_id"`
-	Visibility      string    `json:"visibility"`
-	Rating          *int      `json:"rating"`
-	WouldOrderAgain *bool     `json:"would_order_again"`
-	Body            *string   `json:"body"`
-	Version         int       `json:"version"`
-	CreatedAt       time.Time `json:"created_at"`
-	UpdatedAt       time.Time `json:"updated_at"`
+	ID                string    `json:"id"`
+	MenuItemID        string    `json:"menu_item_id"`
+	UserID            string    `json:"user_id"`
+	AuthorDisplayName string    `json:"author_display_name"`
+	Visibility        string    `json:"visibility"`
+	Rating            *int      `json:"rating"`
+	WouldOrderAgain   *bool     `json:"would_order_again"`
+	Body              *string   `json:"body"`
+	Version           int       `json:"version"`
+	CreatedAt         time.Time `json:"created_at"`
+	UpdatedAt         time.Time `json:"updated_at"`
 }
 
 // MenuItemReviewSummary aggregates public menu item reviews (nulls and private rows excluded).

@@ -390,6 +390,11 @@ func (s *Service) ListInvites(ctx context.Context) ([]store.Invite, error) {
 	return s.store.ListInvites(ctx)
 }
 
+// RevokeInvite stops an invite code from being used again.
+func (s *Service) RevokeInvite(ctx context.Context, inviteID string) error {
+	return s.store.RevokeInvite(ctx, inviteID, s.now().UTC())
+}
+
 // AuthenticateBearer validates a Bearer JWT access token and returns the current user.
 func (s *Service) AuthenticateBearer(ctx context.Context, rawToken string) (*store.User, error) {
 	claims, err := s.signer.VerifyAccessToken(rawToken)

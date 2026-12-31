@@ -23,11 +23,12 @@ func NewVisitStore(db *sql.DB) *VisitStore {
 }
 
 const selectVisitWithShopColumns = `
-	SELECT v.id, v.shop_id, s.name, s.timezone, v.user_id, v.visited_at,
+	SELECT v.id, v.shop_id, s.name, s.timezone, v.user_id, u.display_name, v.visited_at,
 	       v.stay_duration, v.what_ordered, v.noise_level, v.seating_availability,
 	       v.wifi_reliability, v.note, v.visibility, v.created_at, v.updated_at
 	FROM visits v
 	JOIN shops s ON s.id = v.shop_id
+	JOIN users u ON u.id = v.user_id
 `
 
 func scanVisitRow(row rowScanner) (*store.Visit, error) {
@@ -37,7 +38,7 @@ func scanVisitRow(row rowScanner) (*store.Visit, error) {
 	var visitedStr, createdStr, updatedStr string
 
 	err := row.Scan(
-		&v.ID, &v.ShopID, &v.ShopName, &shopTZ, &v.UserID, &visitedStr,
+		&v.ID, &v.ShopID, &v.ShopName, &shopTZ, &v.UserID, &v.AuthorDisplayName, &visitedStr,
 		&stayDur, &whatOrdered, &noise, &seating,
 		&wifi, &note, &v.Visibility, &createdStr, &updatedStr,
 	)

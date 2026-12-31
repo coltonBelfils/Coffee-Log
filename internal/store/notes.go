@@ -6,10 +6,10 @@ import (
 )
 
 const (
-	NoteTargetShop     = "shop"
-	NoteTargetRoaster  = "roaster"
-	NoteTargetBean     = "bean"
-	NoteTargetMenuItem = "menu_item"
+	NoteTargetShop     = EntityShop
+	NoteTargetRoaster  = EntityRoaster
+	NoteTargetBean     = EntityBean
+	NoteTargetMenuItem = EntityMenuItem
 )
 
 // UserNote represents a Layer 3 strictly private personal reference note.

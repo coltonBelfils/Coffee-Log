@@ -134,6 +134,8 @@ func run(ctx context.Context) error {
 		Reviews:      sqlite.NewReviewStore(db),
 		Visits:       sqlite.NewVisitStore(db),
 		Notes:        sqlite.NewNoteStore(db),
+		Lists:        sqlite.NewListStore(db),
+		Revisions:    sqlite.NewRevisionStore(db),
 		Search:       sqlite.NewSearchStore(db),
 		Places:       placeRegistry,
 		Photos:       sqlite.NewPhotoStore(db),

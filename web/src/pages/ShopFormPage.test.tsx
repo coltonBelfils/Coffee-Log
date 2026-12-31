@@ -3,6 +3,7 @@ import { fireEvent, render, screen, waitFor, within } from "@testing-library/rea
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { PlaceCandidate, PlaceDetail, Shop, ShopDetailResponse } from "../api/client";
+import { emptyShopSummary } from "../test/fixtures";
 import { ShopFormPage } from "./ShopFormPage";
 
 function requestUrl(input: RequestInfo | URL): URL {
@@ -79,13 +80,7 @@ const existingShopV2: Shop = {
 
 const existingDetailV2: ShopDetailResponse = {
   shop: existingShopV2,
-  review_summary: {
-    review_count: 0,
-    visit_count: 0,
-    overall_rating: { low: 0, medium: 0, high: 0 },
-    coffee_quality: { low: 0, medium: 0, high: 0 },
-    would_return: { negative: 0, positive: 0 },
-  },
+  review_summary: emptyShopSummary,
   photos: [],
 };
 

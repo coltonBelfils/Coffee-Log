@@ -50,6 +50,8 @@ func setupVisitsNotesRouter(t *testing.T) (http.Handler, *http.Cookie, *http.Coo
 		Reviews:      sqlite.NewReviewStore(db),
 		Visits:       sqlite.NewVisitStore(db),
 		Notes:        sqlite.NewNoteStore(db),
+		Lists:        sqlite.NewListStore(db),
+		Revisions:    sqlite.NewRevisionStore(db),
 		Search:       sqlite.NewSearchStore(db),
 		CookieSecure: false,
 		Logger:       slog.New(slog.NewTextHandler(io.Discard, nil)),

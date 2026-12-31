@@ -23,35 +23,9 @@ func NewNoteStore(db *sql.DB) *NoteStore {
 	return &NoteStore{db: db, now: time.Now}
 }
 
-func ensureNoteTargetExists(ctx context.Context, q interface {
-	QueryRowContext(context.Context, string, ...any) *sql.Row
-}, targetType, targetID string) error {
-	var query string
-	switch targetType {
-	case store.NoteTargetShop:
-		query = `SELECT 1 FROM shops WHERE id = ?`
-	case store.NoteTargetRoaster:
-		query = `SELECT 1 FROM roasters WHERE id = ?`
-	case store.NoteTargetBean:
-		query = `SELECT 1 FROM beans WHERE id = ?`
-	case store.NoteTargetMenuItem:
-		query = `SELECT 1 FROM menu_items WHERE id = ?`
-	default:
-		return store.ErrInvalidRef
-	}
-	var exists int
-	if err := q.QueryRowContext(ctx, query, targetID).Scan(&exists); err != nil {
-		if errors.Is(err, sql.ErrNoRows) {
-			return store.ErrNotFound
-		}
-		return fmt.Errorf("check note target %s: %w", targetType, err)
-	}
-	return nil
-}
-
 // GetUserNote fetches the caller's strictly private note for a target entity.
 func (s *NoteStore) GetUserNote(ctx context.Context, userID, targetType, targetID string) (*store.UserNote, error) {
-	if err := ensureNoteTargetExists(ctx, s.db, targetType, targetID); err != nil {
+	if err := ensureCatalogEntityExists(ctx, s.db, targetType, targetID); err != nil {
 		return nil, err
 	}
 	var n store.UserNote
@@ -87,7 +61,7 @@ func (s *NoteStore) UpsertUserNote(ctx context.Context, userID, targetType, targ
 	}
 	defer func() { _ = tx.Rollback() }()
 
-	if err := ensureNoteTargetExists(ctx, tx, targetType, targetID); err != nil {
+	if err := ensureCatalogEntityExists(ctx, tx, targetType, targetID); err != nil {
 		return nil, err
 	}
 
@@ -165,7 +139,7 @@ func (s *NoteStore) UpsertUserNote(ctx context.Context, userID, targetType, targ
 
 // DeleteUserNote deletes the caller's strictly private note.
 func (s *NoteStore) DeleteUserNote(ctx context.Context, userID, targetType, targetID string) error {
-	if err := ensureNoteTargetExists(ctx, s.db, targetType, targetID); err != nil {
+	if err := ensureCatalogEntityExists(ctx, s.db, targetType, targetID); err != nil {
 		return err
 	}
 	res, err := s.db.ExecContext(ctx, `

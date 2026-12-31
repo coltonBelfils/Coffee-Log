@@ -218,6 +218,25 @@ paths:
         '403':
           $ref: '#/components/responses/ProblemForbidden'
 
+  /auth/invites/{inviteId}:
+    parameters:
+      - name: inviteId
+        in: path
+        required: true
+        schema: { type: string }
+    delete:
+      tags: [Auth]
+      operationId: revokeInvite
+      summary: Revoke an invite code (admin only)
+      description: Idempotent. The invite stays listed with its original revoked_at.
+      responses:
+        '204':
+          description: Revoked
+        '403':
+          $ref: '#/components/responses/ProblemForbidden'
+        '404':
+          $ref: '#/components/responses/ProblemNotFound'
+
   /auth/passkeys:
     get:
       tags: [Auth]
@@ -634,6 +653,27 @@ paths:
         '404':
           $ref: '#/components/responses/ProblemNotFound'
 
+  /menu-items/{itemId}/revisions:
+    parameters:
+      - $ref: '#/components/parameters/ItemIdParam'
+      - $ref: '#/components/parameters/LimitParam'
+      - $ref: '#/components/parameters/CursorParam'
+    get:
+      tags: [Menu Items]
+      operationId: listMenuItemRevisions
+      summary: List immutable audit revisions for canonical menu item edits
+      responses:
+        '200':
+          description: Menu item revision history
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EntityRevisionListResponse'
+        '404':
+          $ref: '#/components/responses/ProblemNotFound'
+        '422':
+          $ref: '#/components/responses/ProblemValidation'
+
   /roasters:
     get:
       tags: [Roasters]
@@ -705,6 +745,27 @@ paths:
                 $ref: '#/components/schemas/Roaster'
         '409':
           $ref: '#/components/responses/ProblemConflict'
+
+  /roasters/{roasterId}/revisions:
+    parameters:
+      - $ref: '#/components/parameters/RoasterIdParam'
+      - $ref: '#/components/parameters/LimitParam'
+      - $ref: '#/components/parameters/CursorParam'
+    get:
+      tags: [Roasters]
+      operationId: listRoasterRevisions
+      summary: List immutable audit revisions for canonical roaster edits
+      responses:
+        '200':
+          description: Roaster revision history
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EntityRevisionListResponse'
+        '404':
+          $ref: '#/components/responses/ProblemNotFound'
+        '422':
+          $ref: '#/components/responses/ProblemValidation'
 
   /beans:
     get:
@@ -808,6 +869,27 @@ paths:
                 $ref: '#/components/schemas/Bean'
         '409':
           $ref: '#/components/responses/ProblemConflict'
+
+  /beans/{beanId}/revisions:
+    parameters:
+      - $ref: '#/components/parameters/BeanIdParam'
+      - $ref: '#/components/parameters/LimitParam'
+      - $ref: '#/components/parameters/CursorParam'
+    get:
+      tags: [Beans]
+      operationId: listBeanRevisions
+      summary: List immutable audit revisions for canonical bean edits
+      responses:
+        '200':
+          description: Bean revision history
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EntityRevisionListResponse'
+        '404':
+          $ref: '#/components/responses/ProblemNotFound'
+        '422':
+          $ref: '#/components/responses/ProblemValidation'
 
   /shops/{shopId}/reviews:
     parameters:
@@ -1215,6 +1297,17 @@ paths:
       tags: [Lists]
       operationId: listCollections
       summary: List caller's lists and visible shared lists
+      description: >
+        The caller's own lists come first, system lists leading, followed by other users'
+        public lists. Pass target_type and target_id together to learn which lists already
+        contain that entity (contains_target).
+      parameters:
+        - name: target_type
+          in: query
+          schema: { $ref: '#/components/schemas/ListTargetType' }
+        - name: target_id
+          in: query
+          schema: { type: string }
       responses:
         '200':
           description: Lists
@@ -1228,6 +1321,8 @@ paths:
                     type: array
                     items:
                       $ref: '#/components/schemas/List'
+        '422':
+          $ref: '#/components/responses/ProblemValidation'
     post:
       tags: [Lists]
       operationId: createList
@@ -1245,6 +1340,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/List'
+        '422':
+          $ref: '#/components/responses/ProblemValidation'
 
   /lists/{listId}:
     parameters:
@@ -1265,7 +1362,8 @@ paths:
     patch:
       tags: [Lists]
       operationId: updateList
-      summary: Rename or change visibility of caller's list
+      summary: Edit caller's list
+      description: System lists cannot be renamed (403).
       requestBody:
         required: true
         content:
@@ -1279,13 +1377,24 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/List'
+        '403':
+          $ref: '#/components/responses/ProblemForbidden'
+        '404':
+          $ref: '#/components/responses/ProblemNotFound'
+        '422':
+          $ref: '#/components/responses/ProblemValidation'
     delete:
       tags: [Lists]
       operationId: deleteList
       summary: Delete a custom list
+      description: System lists cannot be deleted (403).
       responses:
         '204':
           description: Deleted
+        '403':
+          $ref: '#/components/responses/ProblemForbidden'
+        '404':
+          $ref: '#/components/responses/ProblemNotFound'
 
   /lists/{listId}/items/{targetType}/{targetId}:
     parameters:
@@ -1302,17 +1411,29 @@ paths:
     put:
       tags: [Lists]
       operationId: addListItem
-      summary: Add an entity to a list
+      summary: Add an entity to a list (idempotent)
       responses:
         '204':
           description: Added
+        '403':
+          $ref: '#/components/responses/ProblemForbidden'
+        '404':
+          $ref: '#/components/responses/ProblemNotFound'
+        '422':
+          $ref: '#/components/responses/ProblemValidation'
     delete:
       tags: [Lists]
       operationId: removeListItem
-      summary: Remove an entity from a list
+      summary: Remove an entity from a list (idempotent)
       responses:
         '204':
           description: Removed
+        '403':
+          $ref: '#/components/responses/ProblemForbidden'
+        '404':
+          $ref: '#/components/responses/ProblemNotFound'
+        '422':
+          $ref: '#/components/responses/ProblemValidation'
 
   /search:
     get:
@@ -1639,13 +1760,14 @@ components:
 
     Invite:
       type: object
-      required: [id, max_uses, used_count, expires_at, created_at]
+      required: [id, label, max_uses, used_count, expires_at, revoked_at, created_at]
       properties:
         id: { type: string }
         label: { type: ['string', 'null'] }
         max_uses: { type: integer }
         used_count: { type: integer }
         expires_at: { type: string, format: date-time }
+        revoked_at: { type: ['string', 'null'], format: date-time }
         created_at: { type: string, format: date-time }
 
     CreateInviteRequest:
@@ -1929,17 +2051,66 @@ components:
     ShopReviewSummary:
       type: object
       description: Aggregated distributions from public reviews and visits (null counts excluded).
-      required: [review_count, visit_count]
+      required:
+        - review_count
+        - visit_count
+        - overall_rating
+        - coffee_quality
+        - atmosphere
+        - seating_comfort
+        - workability
+        - service
+        - value
+        - food_and_menu
+        - would_return
+        - worth_a_detour
+        - noise_level
+        - seating_availability
+        - wifi_reliability
+        - observations_by_time_of_day
       properties:
         review_count: { type: integer }
         visit_count: { type: integer }
         overall_rating: { $ref: '#/components/schemas/CoarseCounts' }
         coffee_quality: { $ref: '#/components/schemas/CoarseCounts' }
+        atmosphere: { $ref: '#/components/schemas/CoarseCounts' }
+        seating_comfort: { $ref: '#/components/schemas/CoarseCounts' }
+        workability: { $ref: '#/components/schemas/CoarseCounts' }
+        service: { $ref: '#/components/schemas/CoarseCounts' }
+        value: { $ref: '#/components/schemas/CoarseCounts' }
+        food_and_menu: { $ref: '#/components/schemas/CoarseCounts' }
         would_return: { $ref: '#/components/schemas/BinaryCounts' }
         worth_a_detour: { $ref: '#/components/schemas/BinaryCounts' }
         noise_level: { $ref: '#/components/schemas/CoarseCounts' }
         seating_availability: { $ref: '#/components/schemas/CoarseCounts' }
         wifi_reliability: { $ref: '#/components/schemas/CoarseCounts' }
+        observations_by_time_of_day:
+          description: Null when the shop's timezone cannot be resolved.
+          oneOf:
+            - { $ref: '#/components/schemas/ObservationsByTimeOfDay' }
+            - { type: 'null' }
+
+    ObservationSummary:
+      type: object
+      required: [visit_count, noise_level, seating_availability, wifi_reliability]
+      properties:
+        visit_count:
+          type: integer
+          description: Public visits that recorded at least one observation.
+        noise_level: { $ref: '#/components/schemas/CoarseCounts' }
+        seating_availability: { $ref: '#/components/schemas/CoarseCounts' }
+        wifi_reliability: { $ref: '#/components/schemas/CoarseCounts' }
+
+    ObservationsByTimeOfDay:
+      type: object
+      description: >
+        Public visit observations split by the shop's local time: morning 05:00-11:59,
+        afternoon 12:00-16:59, evening 17:00-04:59.
+      required: [morning, afternoon, evening]
+      properties:
+        morning: { $ref: '#/components/schemas/ObservationSummary' }
+        afternoon: { $ref: '#/components/schemas/ObservationSummary' }
+        evening: { $ref: '#/components/schemas/ObservationSummary' }
 
     ShopDetailResponse:
       type: object
@@ -1965,13 +2136,16 @@ components:
 
     EntityRevision:
       type: object
-      required: [id, entity_type, entity_id, version, changed_by, snapshot_json, created_at]
+      required: [id, entity_type, entity_id, version, changed_by, changed_by_display_name, change_summary, snapshot_json, created_at]
       properties:
         id: { type: string }
-        entity_type: { type: string }
+        entity_type: { type: string, enum: [shop, roaster, bean, menu_item] }
         entity_id: { type: string }
         version: { type: integer }
         changed_by: { type: string }
+        changed_by_display_name:
+          type: ['string', 'null']
+          description: Null when the editing account no longer exists.
         change_summary: { type: ['string', 'null'] }
         snapshot_json: { type: object, additionalProperties: true }
         created_at: { type: string, format: date-time }
@@ -2350,11 +2524,12 @@ components:
 
     ShopReview:
       type: object
-      required: [id, shop_id, user_id, visibility, version, created_at, updated_at]
+      required: [id, shop_id, user_id, author_display_name, visibility, version, created_at, updated_at]
       properties:
         id: { type: string }
         shop_id: { type: string }
         user_id: { type: string }
+        author_display_name: { type: string }
         visibility: { $ref: '#/components/schemas/Visibility' }
         overall_rating: { $ref: '#/components/schemas/CoarseRating' }
         coffee_quality: { $ref: '#/components/schemas/CoarseRating' }
@@ -2408,11 +2583,12 @@ components:
 
     BeanReview:
       type: object
-      required: [id, bean_id, user_id, visibility, version, created_at, updated_at]
+      required: [id, bean_id, user_id, author_display_name, visibility, version, created_at, updated_at]
       properties:
         id: { type: string }
         bean_id: { type: string }
         user_id: { type: string }
+        author_display_name: { type: string }
         visibility: { $ref: '#/components/schemas/Visibility' }
         overall_rating: { $ref: '#/components/schemas/CoarseRating' }
         would_buy_again: { $ref: '#/components/schemas/BinaryRating' }
@@ -2462,11 +2638,12 @@ components:
 
     MenuItemReview:
       type: object
-      required: [id, menu_item_id, user_id, visibility, version, created_at, updated_at]
+      required: [id, menu_item_id, user_id, author_display_name, visibility, version, created_at, updated_at]
       properties:
         id: { type: string }
         menu_item_id: { type: string }
         user_id: { type: string }
+        author_display_name: { type: string }
         visibility: { $ref: '#/components/schemas/Visibility' }
         rating: { $ref: '#/components/schemas/CoarseRating' }
         would_order_again: { $ref: '#/components/schemas/BinaryRating' }
@@ -2494,13 +2671,14 @@ components:
 
     Visit:
       type: object
-      required: [id, shop_id, user_id, visited_at, visibility, created_at, updated_at]
+      required: [id, shop_id, user_id, author_display_name, visited_at, visibility, created_at, updated_at]
       properties:
         id: { type: string }
         shop_id: { type: string }
         shop_name: { type: string }
         shop_timezone: { type: ['string', 'null'] }
         user_id: { type: string }
+        author_display_name: { type: string }
         visited_at: { type: string, format: date-time }
         stay_duration:
           type: ['string', 'null']
@@ -2597,24 +2775,39 @@ components:
 
     List:
       type: object
-      required: [id, owner_id, name, is_system, visibility, created_at, updated_at]
+      required: [id, owner_id, owner_display_name, name, description, is_system, system_kind, visibility, item_count, contains_target, created_at, updated_at]
       properties:
         id: { type: string }
         owner_id: { type: string }
+        owner_display_name: { type: string }
         name: { type: string }
         description: { type: ['string', 'null'] }
         is_system: { type: boolean }
+        system_kind:
+          type: ['string', 'null']
+          enum: [favorites, want_to_try, visited, null]
         visibility: { $ref: '#/components/schemas/Visibility' }
+        item_count: { type: integer }
+        contains_target:
+          type: ['boolean', 'null']
+          description: Null unless the request named a target.
         created_at: { type: string, format: date-time }
         updated_at: { type: string, format: date-time }
 
     ListItem:
       type: object
-      required: [list_id, target_type, target_id, added_at]
+      required: [list_id, target_type, target_id, name, subtitle, shop_id, added_at]
       properties:
         list_id: { type: string }
         target_type: { $ref: '#/components/schemas/ListTargetType' }
         target_id: { type: string }
+        name: { type: string }
+        subtitle:
+          type: ['string', 'null']
+          description: City of a shop or roaster, roaster of a bean, or shop of a menu item.
+        shop_id:
+          type: ['string', 'null']
+          description: The shop a menu item belongs to; null for other targets.
         added_at: { type: string, format: date-time }
 
     ListDetailResponse:
@@ -2631,14 +2824,14 @@ components:
       required: [name]
       properties:
         name: { type: string, minLength: 1, maxLength: 120 }
-        description: { type: ['string', 'null'] }
+        description: { type: ['string', 'null'], maxLength: 2000 }
         visibility: { $ref: '#/components/schemas/Visibility' }
 
     UpdateListRequest:
       type: object
       properties:
         name: { type: string, minLength: 1, maxLength: 120 }
-        description: { type: ['string', 'null'] }
+        description: { type: ['string', 'null'], maxLength: 2000 }
         visibility: { $ref: '#/components/schemas/Visibility' }
 
     SearchHit:

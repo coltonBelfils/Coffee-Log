@@ -15,6 +15,10 @@ var (
 	ErrInvalidInvite = errors.New("invalid or expired invite code")
 	// ErrTokenReused is returned when a revoked or already-rotated refresh token is replayed.
 	ErrTokenReused = errors.New("refresh token reuse detected")
+	// ErrNotOwner is returned when changing a record that is visible to, but not owned by, the caller.
+	ErrNotOwner = errors.New("not the owner")
+	// ErrSystemList is returned when renaming or deleting a built-in list.
+	ErrSystemList = errors.New("system lists cannot be renamed or deleted")
 	// ErrLastAuthFactor is returned when deleting a credential would lock the user out of their account.
 	ErrLastAuthFactor = errors.New("cannot remove last authentication factor")
 )

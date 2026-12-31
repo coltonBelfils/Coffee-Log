@@ -215,6 +215,24 @@ func (s *Server) handleCreateInvite(w http.ResponseWriter, r *http.Request) {
 	WriteJSON(w, http.StatusCreated, inviteCreatedResponse{Invite: inv, Code: code})
 }
 
+func (s *Server) handleRevokeInvite(w http.ResponseWriter, r *http.Request) {
+	err := s.auth.RevokeInvite(r.Context(), r.PathValue("inviteId"))
+	if errors.Is(err, store.ErrNotFound) {
+		WriteProblem(w, Problem{
+			Type:   "https://coffeelog.local/problems/not-found",
+			Title:  "Not Found",
+			Status: http.StatusNotFound,
+			Detail: "invite not found",
+		})
+		return
+	}
+	if err != nil {
+		s.writeAuthError(w, err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
 func (s *Server) setSessionCookie(w http.ResponseWriter, token string) {
 	http.SetCookie(w, &http.Cookie{
 		Name:     sessionCookieName,

@@ -2,6 +2,7 @@ import { fireEvent, render, screen, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { describe, expect, it, vi } from "vitest";
 import type { Shop } from "../api/client";
+import { emptyShopSummary } from "../test/fixtures";
 import { ShopCard } from "./ShopCard";
 
 const sampleShop: Shop = {
@@ -34,6 +35,7 @@ describe("ShopCard", () => {
           shop={sampleShop}
           selected
           reviewSummary={{
+            ...emptyShopSummary,
             review_count: 3,
             visit_count: 4,
             overall_rating: { low: 0, medium: 1, high: 2 },

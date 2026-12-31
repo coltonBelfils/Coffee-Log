@@ -241,3 +241,49 @@ func TestAuthEndToEndFlow(t *testing.T) {
 		t.Fatalf("logged-out /me = %d, want 401", rec.Code)
 	}
 }
+
+func TestInviteRevocation(t *testing.T) {
+	h, admin, member := setupVisitsNotesRouter(t)
+	type created struct {
+		Invite store.Invite `json:"invite"`
+		Code   string       `json:"code"`
+	}
+	inv := mustJSON[created](t, doJSON(t, h, http.MethodPost, "/api/v1/auth/invites", map[string]any{"max_uses": 2}, admin, ""), http.StatusCreated)
+	path := "/api/v1/auth/invites/" + inv.Invite.ID
+
+	revokedAt := func() any {
+		t.Helper()
+		list := mustJSON[struct {
+			Items []map[string]any `json:"items"`
+		}](t, doJSON(t, h, http.MethodGet, "/api/v1/auth/invites", nil, admin, ""), http.StatusOK)
+		for _, i := range list.Items {
+			if i["id"] == inv.Invite.ID {
+				at, ok := i["revoked_at"]
+				if !ok {
+					t.Fatalf("invite has no revoked_at field: %+v", i)
+				}
+				return at
+			}
+		}
+		t.Fatalf("invite %s not listed", inv.Invite.ID)
+		return nil
+	}
+
+	wantStatus(t, "member revoke", doJSON(t, h, http.MethodDelete, path, nil, member, ""), http.StatusForbidden)
+	if at := revokedAt(); at != nil {
+		t.Fatalf("active invite revoked_at = %v, want null", at)
+	}
+	wantStatus(t, "admin revoke", doJSON(t, h, http.MethodDelete, path, nil, admin, ""), http.StatusNoContent)
+	first := revokedAt()
+	if first == nil {
+		t.Fatal("revoked invite has null revoked_at")
+	}
+	wantStatus(t, "revoke again", doJSON(t, h, http.MethodDelete, path, nil, admin, ""), http.StatusNoContent)
+	if again := revokedAt(); again != first {
+		t.Fatalf("second revoke moved revoked_at from %v to %v", first, again)
+	}
+	wantStatus(t, "register with revoked code", doJSON(t, h, http.MethodPost, "/api/v1/auth/register", map[string]string{
+		"invite_code": inv.Code, "email": "late@example.com", "display_name": "Late", "password": "strong-late-password",
+	}, nil, ""), http.StatusForbidden)
+	wantStatus(t, "revoke unknown", doJSON(t, h, http.MethodDelete, "/api/v1/auth/invites/nope", nil, admin, ""), http.StatusNotFound)
+}

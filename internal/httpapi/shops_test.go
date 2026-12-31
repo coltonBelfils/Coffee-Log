@@ -46,6 +46,7 @@ func setupShopTestRouter(t *testing.T) (http.Handler, *http.Cookie) {
 		DB:           db,
 		Auth:         authSvc,
 		Shops:        shopSvc,
+		Revisions:    sqlite.NewRevisionStore(db),
 		CookieSecure: false,
 		Logger:       slog.New(slog.NewTextHandler(io.Discard, nil)),
 	})

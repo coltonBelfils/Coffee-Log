@@ -158,6 +158,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/auth/invites/{inviteId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                inviteId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Revoke an invite code (admin only)
+         * @description Idempotent. The invite stays listed with its original revoked_at.
+         */
+        delete: operations["revokeInvite"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/auth/passkeys": {
         parameters: {
             query?: never;
@@ -424,6 +446,28 @@ export interface paths {
         patch: operations["updateMenuItem"];
         trace?: never;
     };
+    "/menu-items/{itemId}/revisions": {
+        parameters: {
+            query?: {
+                limit?: components["parameters"]["LimitParam"];
+                cursor?: components["parameters"]["CursorParam"];
+            };
+            header?: never;
+            path: {
+                itemId: components["parameters"]["ItemIdParam"];
+            };
+            cookie?: never;
+        };
+        /** List immutable audit revisions for canonical menu item edits */
+        get: operations["listMenuItemRevisions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/roasters": {
         parameters: {
             query?: never;
@@ -462,6 +506,28 @@ export interface paths {
         patch: operations["updateRoaster"];
         trace?: never;
     };
+    "/roasters/{roasterId}/revisions": {
+        parameters: {
+            query?: {
+                limit?: components["parameters"]["LimitParam"];
+                cursor?: components["parameters"]["CursorParam"];
+            };
+            header?: never;
+            path: {
+                roasterId: components["parameters"]["RoasterIdParam"];
+            };
+            cookie?: never;
+        };
+        /** List immutable audit revisions for canonical roaster edits */
+        get: operations["listRoasterRevisions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/beans": {
         parameters: {
             query?: never;
@@ -498,6 +564,28 @@ export interface paths {
         head?: never;
         /** Update canonical bean facts */
         patch: operations["updateBean"];
+        trace?: never;
+    };
+    "/beans/{beanId}/revisions": {
+        parameters: {
+            query?: {
+                limit?: components["parameters"]["LimitParam"];
+                cursor?: components["parameters"]["CursorParam"];
+            };
+            header?: never;
+            path: {
+                beanId: components["parameters"]["BeanIdParam"];
+            };
+            cookie?: never;
+        };
+        /** List immutable audit revisions for canonical bean edits */
+        get: operations["listBeanRevisions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/shops/{shopId}/reviews": {
@@ -792,7 +880,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** List caller's lists and visible shared lists */
+        /**
+         * List caller's lists and visible shared lists
+         * @description The caller's own lists come first, system lists leading, followed by other users' public lists. Pass target_type and target_id together to learn which lists already contain that entity (contains_target).
+         */
         get: operations["listCollections"];
         put?: never;
         /** Create a custom list/collection */
@@ -816,11 +907,17 @@ export interface paths {
         get: operations["getList"];
         put?: never;
         post?: never;
-        /** Delete a custom list */
+        /**
+         * Delete a custom list
+         * @description System lists cannot be deleted (403).
+         */
         delete: operations["deleteList"];
         options?: never;
         head?: never;
-        /** Rename or change visibility of caller's list */
+        /**
+         * Edit caller's list
+         * @description System lists cannot be renamed (403).
+         */
         patch: operations["updateList"];
         trace?: never;
     };
@@ -836,10 +933,10 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        /** Add an entity to a list */
+        /** Add an entity to a list (idempotent) */
         put: operations["addListItem"];
         post?: never;
-        /** Remove an entity from a list */
+        /** Remove an entity from a list (idempotent) */
         delete: operations["removeListItem"];
         options?: never;
         head?: never;
@@ -1008,11 +1105,13 @@ export interface components {
         };
         Invite: {
             id: string;
-            label?: string | null;
+            label: string | null;
             max_uses: number;
             used_count: number;
             /** Format: date-time */
             expires_at: string;
+            /** Format: date-time */
+            revoked_at: string | null;
             /** Format: date-time */
             created_at: string;
         };
@@ -1224,13 +1323,34 @@ export interface components {
         ShopReviewSummary: {
             review_count: number;
             visit_count: number;
-            overall_rating?: components["schemas"]["CoarseCounts"];
-            coffee_quality?: components["schemas"]["CoarseCounts"];
-            would_return?: components["schemas"]["BinaryCounts"];
-            worth_a_detour?: components["schemas"]["BinaryCounts"];
-            noise_level?: components["schemas"]["CoarseCounts"];
-            seating_availability?: components["schemas"]["CoarseCounts"];
-            wifi_reliability?: components["schemas"]["CoarseCounts"];
+            overall_rating: components["schemas"]["CoarseCounts"];
+            coffee_quality: components["schemas"]["CoarseCounts"];
+            atmosphere: components["schemas"]["CoarseCounts"];
+            seating_comfort: components["schemas"]["CoarseCounts"];
+            workability: components["schemas"]["CoarseCounts"];
+            service: components["schemas"]["CoarseCounts"];
+            value: components["schemas"]["CoarseCounts"];
+            food_and_menu: components["schemas"]["CoarseCounts"];
+            would_return: components["schemas"]["BinaryCounts"];
+            worth_a_detour: components["schemas"]["BinaryCounts"];
+            noise_level: components["schemas"]["CoarseCounts"];
+            seating_availability: components["schemas"]["CoarseCounts"];
+            wifi_reliability: components["schemas"]["CoarseCounts"];
+            /** @description Null when the shop's timezone cannot be resolved. */
+            observations_by_time_of_day: components["schemas"]["ObservationsByTimeOfDay"] | null;
+        };
+        ObservationSummary: {
+            /** @description Public visits that recorded at least one observation. */
+            visit_count: number;
+            noise_level: components["schemas"]["CoarseCounts"];
+            seating_availability: components["schemas"]["CoarseCounts"];
+            wifi_reliability: components["schemas"]["CoarseCounts"];
+        };
+        /** @description Public visit observations split by the shop's local time: morning 05:00-11:59, afternoon 12:00-16:59, evening 17:00-04:59. */
+        ObservationsByTimeOfDay: {
+            morning: components["schemas"]["ObservationSummary"];
+            afternoon: components["schemas"]["ObservationSummary"];
+            evening: components["schemas"]["ObservationSummary"];
         };
         ShopDetailResponse: {
             shop: components["schemas"]["Shop"];
@@ -1242,11 +1362,14 @@ export interface components {
         };
         EntityRevision: {
             id: string;
-            entity_type: string;
+            /** @enum {string} */
+            entity_type: "shop" | "roaster" | "bean" | "menu_item";
             entity_id: string;
             version: number;
             changed_by: string;
-            change_summary?: string | null;
+            /** @description Null when the editing account no longer exists. */
+            changed_by_display_name: string | null;
+            change_summary: string | null;
             snapshot_json: {
                 [key: string]: unknown;
             };
@@ -1488,6 +1611,7 @@ export interface components {
             id: string;
             shop_id: string;
             user_id: string;
+            author_display_name: string;
             visibility: components["schemas"]["Visibility"];
             overall_rating?: components["schemas"]["CoarseRating"];
             coffee_quality?: components["schemas"]["CoarseRating"];
@@ -1538,6 +1662,7 @@ export interface components {
             id: string;
             bean_id: string;
             user_id: string;
+            author_display_name: string;
             visibility: components["schemas"]["Visibility"];
             overall_rating?: components["schemas"]["CoarseRating"];
             would_buy_again?: components["schemas"]["BinaryRating"];
@@ -1580,6 +1705,7 @@ export interface components {
             id: string;
             menu_item_id: string;
             user_id: string;
+            author_display_name: string;
             visibility: components["schemas"]["Visibility"];
             rating?: components["schemas"]["CoarseRating"];
             would_order_again?: components["schemas"]["BinaryRating"];
@@ -1606,6 +1732,7 @@ export interface components {
             shop_name?: string;
             shop_timezone?: string | null;
             user_id: string;
+            author_display_name: string;
             /** Format: date-time */
             visited_at: string;
             /** @enum {string|null} */
@@ -1686,10 +1813,16 @@ export interface components {
         List: {
             id: string;
             owner_id: string;
+            owner_display_name: string;
             name: string;
-            description?: string | null;
+            description: string | null;
             is_system: boolean;
+            /** @enum {string|null} */
+            system_kind: "favorites" | "want_to_try" | "visited" | null;
             visibility: components["schemas"]["Visibility"];
+            item_count: number;
+            /** @description Null unless the request named a target. */
+            contains_target: boolean | null;
             /** Format: date-time */
             created_at: string;
             /** Format: date-time */
@@ -1699,6 +1832,11 @@ export interface components {
             list_id: string;
             target_type: components["schemas"]["ListTargetType"];
             target_id: string;
+            name: string;
+            /** @description City of a shop or roaster, roaster of a bean, or shop of a menu item. */
+            subtitle: string | null;
+            /** @description The shop a menu item belongs to; null for other targets. */
+            shop_id: string | null;
             /** Format: date-time */
             added_at: string;
         };
@@ -2051,6 +2189,28 @@ export interface operations {
                 };
             };
             403: components["responses"]["ProblemForbidden"];
+        };
+    };
+    revokeInvite: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                inviteId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Revoked */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            403: components["responses"]["ProblemForbidden"];
+            404: components["responses"]["ProblemNotFound"];
         };
     };
     listPasskeys: {
@@ -2597,6 +2757,33 @@ export interface operations {
             409: components["responses"]["ProblemConflict"];
         };
     };
+    listMenuItemRevisions: {
+        parameters: {
+            query?: {
+                limit?: components["parameters"]["LimitParam"];
+                cursor?: components["parameters"]["CursorParam"];
+            };
+            header?: never;
+            path: {
+                itemId: components["parameters"]["ItemIdParam"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Menu item revision history */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EntityRevisionListResponse"];
+                };
+            };
+            404: components["responses"]["ProblemNotFound"];
+            422: components["responses"]["ProblemValidation"];
+        };
+    };
     listRoasters: {
         parameters: {
             query?: {
@@ -2693,6 +2880,33 @@ export interface operations {
                 };
             };
             409: components["responses"]["ProblemConflict"];
+        };
+    };
+    listRoasterRevisions: {
+        parameters: {
+            query?: {
+                limit?: components["parameters"]["LimitParam"];
+                cursor?: components["parameters"]["CursorParam"];
+            };
+            header?: never;
+            path: {
+                roasterId: components["parameters"]["RoasterIdParam"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Roaster revision history */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EntityRevisionListResponse"];
+                };
+            };
+            404: components["responses"]["ProblemNotFound"];
+            422: components["responses"]["ProblemValidation"];
         };
     };
     listBeans: {
@@ -2800,6 +3014,33 @@ export interface operations {
                 };
             };
             409: components["responses"]["ProblemConflict"];
+        };
+    };
+    listBeanRevisions: {
+        parameters: {
+            query?: {
+                limit?: components["parameters"]["LimitParam"];
+                cursor?: components["parameters"]["CursorParam"];
+            };
+            header?: never;
+            path: {
+                beanId: components["parameters"]["BeanIdParam"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Bean revision history */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EntityRevisionListResponse"];
+                };
+            };
+            404: components["responses"]["ProblemNotFound"];
+            422: components["responses"]["ProblemValidation"];
         };
     };
     listShopReviews: {
@@ -3387,7 +3628,10 @@ export interface operations {
     };
     listCollections: {
         parameters: {
-            query?: never;
+            query?: {
+                target_type?: components["schemas"]["ListTargetType"];
+                target_id?: string;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -3405,6 +3649,7 @@ export interface operations {
                     };
                 };
             };
+            422: components["responses"]["ProblemValidation"];
         };
     };
     createList: {
@@ -3429,6 +3674,7 @@ export interface operations {
                     "application/json": components["schemas"]["List"];
                 };
             };
+            422: components["responses"]["ProblemValidation"];
         };
     };
     getList: {
@@ -3472,6 +3718,8 @@ export interface operations {
                 };
                 content?: never;
             };
+            403: components["responses"]["ProblemForbidden"];
+            404: components["responses"]["ProblemNotFound"];
         };
     };
     updateList: {
@@ -3498,6 +3746,9 @@ export interface operations {
                     "application/json": components["schemas"]["List"];
                 };
             };
+            403: components["responses"]["ProblemForbidden"];
+            404: components["responses"]["ProblemNotFound"];
+            422: components["responses"]["ProblemValidation"];
         };
     };
     addListItem: {
@@ -3520,6 +3771,9 @@ export interface operations {
                 };
                 content?: never;
             };
+            403: components["responses"]["ProblemForbidden"];
+            404: components["responses"]["ProblemNotFound"];
+            422: components["responses"]["ProblemValidation"];
         };
     };
     removeListItem: {
@@ -3542,6 +3796,9 @@ export interface operations {
                 };
                 content?: never;
             };
+            403: components["responses"]["ProblemForbidden"];
+            404: components["responses"]["ProblemNotFound"];
+            422: components["responses"]["ProblemValidation"];
         };
     };
     searchCatalog: {

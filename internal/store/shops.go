@@ -2,7 +2,6 @@ package store
 
 import (
 	"context"
-	"encoding/json"
 	"time"
 )
 
@@ -87,18 +86,6 @@ type Shop struct {
 	UpdatedAt        time.Time           `json:"updated_at"`
 }
 
-// EntityRevision records an immutable audit snapshot of a canonical catalog edit.
-type EntityRevision struct {
-	ID            string          `json:"id"`
-	EntityType    string          `json:"entity_type"`
-	EntityID      string          `json:"entity_id"`
-	Version       int             `json:"version"`
-	ChangedBy     string          `json:"changed_by"`
-	ChangeSummary *string         `json:"change_summary"`
-	SnapshotJSON  json.RawMessage `json:"snapshot_json"`
-	CreatedAt     time.Time       `json:"created_at"`
-}
-
 // ShopCursor encodes keyset pagination state for ListShops.
 type ShopCursor struct {
 	CreatedAt time.Time `json:"t"`
@@ -123,5 +110,4 @@ type ShopStore interface {
 	ListShops(ctx context.Context, filter ShopListFilter) ([]Shop, *ShopCursor, error)
 	UpdateShop(ctx context.Context, expectedVersion int, shop Shop, actorID string, changeSummary *string) (*Shop, error)
 	ReplaceShopHours(ctx context.Context, shopID string, expectedVersion int, intervals []ShopHoursInterval, specialNote *string, actorID string, now time.Time) (*Shop, error)
-	ListShopRevisions(ctx context.Context, shopID string, limit int, beforeVersion *int) ([]EntityRevision, *int, error)
 }

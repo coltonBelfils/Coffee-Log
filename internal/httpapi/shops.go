@@ -314,35 +314,6 @@ func (s *Server) handleReplaceShopHours(w http.ResponseWriter, r *http.Request) 
 	})
 }
 
-func (s *Server) handleListShopRevisions(w http.ResponseWriter, r *http.Request) {
-	limit := 25
-	if raw := strings.TrimSpace(r.URL.Query().Get("limit")); raw != "" {
-		n, err := strconv.Atoi(raw)
-		if err != nil || n < 1 || n > 100 {
-			WriteProblem(w, Problem{
-				Type:   "https://coffeelog.local/problems/validation",
-				Title:  "Validation Failed",
-				Status: http.StatusUnprocessableEntity,
-				Detail: "limit must be between 1 and 100",
-			})
-			return
-		}
-		limit = n
-	}
-	items, nextCursor, err := s.shops.ListShopRevisions(r.Context(), r.PathValue("shopId"), limit, r.URL.Query().Get("cursor"))
-	if err != nil {
-		s.writeShopError(w, err)
-		return
-	}
-	WriteJSON(w, http.StatusOK, struct {
-		Items []store.EntityRevision `json:"items"`
-		Page  pageMeta               `json:"page"`
-	}{
-		Items: items,
-		Page:  toPageMeta(nextCursor),
-	})
-}
-
 func (s *Server) writeShopError(w http.ResponseWriter, err error) {
 	var verr *service.ValidationError
 	switch {

@@ -54,7 +54,7 @@ type Invite struct {
 	MaxUses   int        `json:"max_uses"`
 	UsedCount int        `json:"used_count"`
 	ExpiresAt time.Time  `json:"expires_at"`
-	RevokedAt *time.Time `json:"-"`
+	RevokedAt *time.Time `json:"revoked_at"`
 	CreatedAt time.Time  `json:"created_at"`
 }
 
@@ -76,5 +76,6 @@ type AuthStore interface {
 
 	CreateInvite(ctx context.Context, inv Invite) error
 	ListInvites(ctx context.Context) ([]Invite, error)
+	RevokeInvite(ctx context.Context, inviteID string, now time.Time) error
 	RegisterWithInvite(ctx context.Context, codeHash string, now time.Time, user User) error
 }
