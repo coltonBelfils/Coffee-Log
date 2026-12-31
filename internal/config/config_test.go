@@ -29,6 +29,72 @@ func TestLoadDefaults(t *testing.T) {
 	if cfg.LogLevel != DefaultLogLevel {
 		t.Errorf("LogLevel = %q, want %q", cfg.LogLevel, DefaultLogLevel)
 	}
+	if cfg.WebAuthnRPID != DefaultDevRPID || len(cfg.WebAuthnRPOrigins) != 2 || !cfg.PasskeysConfigured() {
+		t.Errorf("expected dev WebAuthn defaults, got rpID=%q origins=%v", cfg.WebAuthnRPID, cfg.WebAuthnRPOrigins)
+	}
+}
+
+func TestWebAuthnConfigValidation(t *testing.T) {
+	// Production defaults to passkeys disabled unless explicitly configured.
+	cfg, err := loadFrom(func(k string) (string, bool) {
+		switch k {
+		case "COFFEELOG_ENV":
+			return "production", true
+		case "COFFEELOG_TOKEN_SECRET":
+			return "0123456789abcdef0123456789abcdef", true
+		}
+		return "", false
+	})
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if cfg.PasskeysConfigured() {
+		t.Errorf("expected passkeys disabled in production without explicit RP config")
+	}
+
+	// Valid production WebAuthn config.
+	cfg, err = loadFrom(func(k string) (string, bool) {
+		switch k {
+		case "COFFEELOG_ENV":
+			return "production", true
+		case "COFFEELOG_TOKEN_SECRET":
+			return "0123456789abcdef0123456789abcdef", true
+		case "COFFEELOG_WEBAUTHN_RP_ID":
+			return "coffee.example.com", true
+		case "COFFEELOG_WEBAUTHN_RP_ORIGINS":
+			return "https://coffee.example.com, https://app.example.com ", true
+		}
+		return "", false
+	})
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if !cfg.PasskeysConfigured() || len(cfg.WebAuthnRPOrigins) != 2 {
+		t.Errorf("unexpected WebAuthn config: %+v", cfg)
+	}
+
+	// Half-configured WebAuthn fails validation.
+	if _, err := loadFrom(func(k string) (string, bool) {
+		if k == "COFFEELOG_WEBAUTHN_RP_ID" {
+			return "coffee.example.com", true
+		}
+		return "", false
+	}); err == nil {
+		t.Fatal("expected error when RP_ID set without RP_ORIGINS")
+	}
+
+	// Invalid origin fails validation.
+	if _, err := loadFrom(func(k string) (string, bool) {
+		switch k {
+		case "COFFEELOG_WEBAUTHN_RP_ID":
+			return "coffee.example.com", true
+		case "COFFEELOG_WEBAUTHN_RP_ORIGINS":
+			return "not-a-url", true
+		}
+		return "", false
+	}); err == nil {
+		t.Fatal("expected error for invalid WebAuthn origin")
+	}
 }
 
 func TestLoadOverridesAndNormalization(t *testing.T) {

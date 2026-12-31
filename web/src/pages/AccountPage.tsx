@@ -6,6 +6,7 @@ import { Button } from "../components/ui/Button";
 import { Card } from "../components/ui/Card";
 import { Notice } from "../components/ui/Notice";
 import { TextField } from "../components/ui/TextField";
+import { PasskeyManager } from "../components/PasskeyManager";
 
 const THEME_OPTIONS: Array<{ value: ThemePreference; label: string }> = [
   { value: "system", label: "System" },
@@ -13,7 +14,13 @@ const THEME_OPTIONS: Array<{ value: ThemePreference; label: string }> = [
   { value: "dark", label: "Dark" },
 ];
 
-export function AccountPage({ user }: { user: User }) {
+export function AccountPage({
+  user,
+  passkeysEnabled = false,
+}: {
+  user: User;
+  passkeysEnabled?: boolean;
+}) {
   const { theme, setTheme } = useTheme();
   const logout = useLogoutMutation();
   const isAdmin = user.role === "admin";
@@ -101,9 +108,7 @@ export function AccountPage({ user }: { user: User }) {
         title="Passkeys"
         description="Sign in with Face ID, Touch ID, or a security key alongside your email and password."
       >
-        <Notice tone="info">
-          Passkey registration and device management are planned next in the roadmap alongside email/password sign-in.
-        </Notice>
+        <PasskeyManager passkeysEnabled={passkeysEnabled} />
       </Card>
 
       {isAdmin ? (

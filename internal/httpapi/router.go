@@ -18,6 +18,7 @@ type Dependencies struct {
 	AppName      string
 	DB           Pinger
 	Auth         *auth.Service
+	Passkeys     *auth.PasskeyService
 	Shops        *service.ShopService
 	Reviews      store.ReviewStore
 	Photos       store.PhotoStore
@@ -32,6 +33,7 @@ type Server struct {
 	appName      string
 	db           Pinger
 	auth         *auth.Service
+	passkeys     *auth.PasskeyService
 	shops        *service.ShopService
 	reviews      store.ReviewStore
 	photos       store.PhotoStore
@@ -50,6 +52,7 @@ func NewRouter(deps Dependencies) http.Handler {
 		appName:      deps.AppName,
 		db:           deps.DB,
 		auth:         deps.Auth,
+		passkeys:     deps.Passkeys,
 		shops:        deps.Shops,
 		reviews:      deps.Reviews,
 		photos:       deps.Photos,
@@ -71,6 +74,16 @@ func NewRouter(deps Dependencies) http.Handler {
 		mux.HandleFunc("GET /api/v1/auth/me", s.requireAuth(s.handleMe))
 		mux.HandleFunc("GET /api/v1/auth/invites", s.requireAdmin(s.handleListInvites))
 		mux.HandleFunc("POST /api/v1/auth/invites", s.requireAdmin(s.handleCreateInvite))
+	}
+
+	if s.passkeys != nil {
+		mux.HandleFunc("GET /api/v1/auth/passkeys", s.requireAuth(s.handleListPasskeys))
+		mux.HandleFunc("PATCH /api/v1/auth/passkeys/{credentialId}", s.requireAuth(s.handleRenamePasskey))
+		mux.HandleFunc("DELETE /api/v1/auth/passkeys/{credentialId}", s.requireAuth(s.handleDeletePasskey))
+		mux.HandleFunc("POST /api/v1/auth/passkeys/register/begin", s.requireAuth(s.handleBeginPasskeyRegistration))
+		mux.HandleFunc("POST /api/v1/auth/passkeys/register/finish", s.requireAuth(s.handleFinishPasskeyRegistration))
+		mux.HandleFunc("POST /api/v1/auth/passkeys/login/begin", s.handleBeginPasskeyLogin)
+		mux.HandleFunc("POST /api/v1/auth/passkeys/login/finish", s.handleFinishPasskeyLogin)
 	}
 
 	if s.shops != nil {
