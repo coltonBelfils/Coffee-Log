@@ -87,17 +87,12 @@ type shopHoursResponse struct {
 	Version          int                       `json:"version"`
 }
 
-type shopReviewSummary struct {
-	ReviewCount int `json:"review_count"`
-	VisitCount  int `json:"visit_count"`
-}
-
 type shopDetailResponse struct {
-	Shop          *store.Shop       `json:"shop"`
-	ReviewSummary shopReviewSummary `json:"review_summary"`
-	MyReview      any               `json:"my_review"`
-	MyNote        any               `json:"my_note"`
-	Photos        []photoResponse   `json:"photos"`
+	Shop          *store.Shop             `json:"shop"`
+	ReviewSummary store.ShopReviewSummary `json:"review_summary"`
+	MyReview      *store.ShopReview       `json:"my_review"`
+	MyNote        any                     `json:"my_note"`
+	Photos        []photoResponse         `json:"photos"`
 }
 
 func (s *Server) handleListShops(w http.ResponseWriter, r *http.Request) {
@@ -229,10 +224,27 @@ func (s *Server) handleGetShopDetail(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
+	var reviewSummary store.ShopReviewSummary
+	var myReview *store.ShopReview
+	if s.reviews != nil {
+		summary, err := s.reviews.GetShopReviewSummary(r.Context(), shop.ID)
+		if err != nil {
+			s.logger.Error("load shop review summary failed", "error", err)
+		} else {
+			reviewSummary = summary
+		}
+		mine, err := s.reviews.GetShopReviewByUser(r.Context(), shop.ID, user.ID)
+		if err == nil {
+			myReview = mine
+		} else if !errors.Is(err, store.ErrNotFound) {
+			s.logger.Error("load caller shop review failed", "error", err)
+		}
+	}
+
 	WriteJSON(w, http.StatusOK, shopDetailResponse{
 		Shop:          shop,
-		ReviewSummary: shopReviewSummary{},
-		MyReview:      nil,
+		ReviewSummary: reviewSummary,
+		MyReview:      myReview,
 		MyNote:        nil,
 		Photos:        photos,
 	})

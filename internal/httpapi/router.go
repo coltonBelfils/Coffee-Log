@@ -19,6 +19,7 @@ type Dependencies struct {
 	DB           Pinger
 	Auth         *auth.Service
 	Shops        *service.ShopService
+	Reviews      store.ReviewStore
 	Photos       store.PhotoStore
 	Blobs        media.BlobStore
 	WebAssets    fs.FS
@@ -32,6 +33,7 @@ type Server struct {
 	db           Pinger
 	auth         *auth.Service
 	shops        *service.ShopService
+	reviews      store.ReviewStore
 	photos       store.PhotoStore
 	blobs        media.BlobStore
 	cookieSecure bool
@@ -49,6 +51,7 @@ func NewRouter(deps Dependencies) http.Handler {
 		db:           deps.DB,
 		auth:         deps.Auth,
 		shops:        deps.Shops,
+		reviews:      deps.Reviews,
 		photos:       deps.Photos,
 		blobs:        deps.Blobs,
 		cookieSecure: deps.CookieSecure,
@@ -77,6 +80,13 @@ func NewRouter(deps Dependencies) http.Handler {
 		mux.HandleFunc("PATCH /api/v1/shops/{shopId}", s.requireAuth(s.handleUpdateShop))
 		mux.HandleFunc("PUT /api/v1/shops/{shopId}/hours", s.requireAuth(s.handleReplaceShopHours))
 		mux.HandleFunc("GET /api/v1/shops/{shopId}/revisions", s.requireAuth(s.handleListShopRevisions))
+	}
+
+	if s.reviews != nil {
+		mux.HandleFunc("GET /api/v1/shops/{shopId}/reviews", s.requireAuth(s.handleListShopReviews))
+		mux.HandleFunc("GET /api/v1/shops/{shopId}/reviews/me", s.requireAuth(s.handleGetMyShopReview))
+		mux.HandleFunc("PUT /api/v1/shops/{shopId}/reviews/me", s.requireAuth(s.handleUpsertMyShopReview))
+		mux.HandleFunc("DELETE /api/v1/shops/{shopId}/reviews/me", s.requireAuth(s.handleDeleteMyShopReview))
 	}
 
 	if s.photos != nil && s.blobs != nil {

@@ -91,6 +91,7 @@ func run(ctx context.Context) error {
 		DB:           db,
 		Auth:         authSvc,
 		Shops:        service.NewShopService(sqlite.NewShopStore(db), nil),
+		Reviews:      sqlite.NewReviewStore(db),
 		Photos:       sqlite.NewPhotoStore(db),
 		Blobs:        blobs,
 		WebAssets:    webFS,
