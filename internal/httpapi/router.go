@@ -9,6 +9,7 @@ import (
 
 	"coffeelog/internal/auth"
 	"coffeelog/internal/media"
+	"coffeelog/internal/places"
 	"coffeelog/internal/service"
 	"coffeelog/internal/store"
 )
@@ -21,6 +22,8 @@ type Dependencies struct {
 	Passkeys     *auth.PasskeyService
 	Shops        *service.ShopService
 	Reviews      store.ReviewStore
+	Search       store.SearchStore
+	Places       *places.Registry
 	Photos       store.PhotoStore
 	Blobs        media.BlobStore
 	WebAssets    fs.FS
@@ -36,6 +39,8 @@ type Server struct {
 	passkeys     *auth.PasskeyService
 	shops        *service.ShopService
 	reviews      store.ReviewStore
+	search       store.SearchStore
+	places       *places.Registry
 	photos       store.PhotoStore
 	blobs        media.BlobStore
 	cookieSecure bool
@@ -55,6 +60,8 @@ func NewRouter(deps Dependencies) http.Handler {
 		passkeys:     deps.Passkeys,
 		shops:        deps.Shops,
 		reviews:      deps.Reviews,
+		search:       deps.Search,
+		places:       deps.Places,
 		photos:       deps.Photos,
 		blobs:        deps.Blobs,
 		cookieSecure: deps.CookieSecure,
@@ -100,6 +107,15 @@ func NewRouter(deps Dependencies) http.Handler {
 		mux.HandleFunc("GET /api/v1/shops/{shopId}/reviews/me", s.requireAuth(s.handleGetMyShopReview))
 		mux.HandleFunc("PUT /api/v1/shops/{shopId}/reviews/me", s.requireAuth(s.handleUpsertMyShopReview))
 		mux.HandleFunc("DELETE /api/v1/shops/{shopId}/reviews/me", s.requireAuth(s.handleDeleteMyShopReview))
+	}
+
+	if s.search != nil {
+		mux.HandleFunc("GET /api/v1/search", s.requireAuth(s.handleSearchCatalog))
+	}
+
+	if s.places != nil {
+		mux.HandleFunc("GET /api/v1/places/search", s.requireAuth(s.handleSearchPlaces))
+		mux.HandleFunc("GET /api/v1/places/{provider}/{externalId}", s.requireAuth(s.handleGetPlaceDetail))
 	}
 
 	if s.photos != nil && s.blobs != nil {

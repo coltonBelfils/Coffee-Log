@@ -16,6 +16,7 @@ import (
 	"coffeelog/internal/config"
 	"coffeelog/internal/httpapi"
 	"coffeelog/internal/media"
+	"coffeelog/internal/places"
 	"coffeelog/internal/service"
 	"coffeelog/internal/store/sqlite"
 	"coffeelog/migrations"
@@ -105,6 +106,23 @@ func run(ctx context.Context) error {
 		return fmt.Errorf("load embedded web assets: %w", err)
 	}
 
+	placeRegistry := places.NewRegistry(
+		places.ProviderNominatim,
+		places.NewNominatimProvider(places.NominatimOptions{
+			BaseURL:   cfg.NominatimBaseURL,
+			UserAgent: cfg.NominatimUserAgent,
+		}),
+	)
+	if cfg.GooglePlacesAPIKey != "" {
+		placeRegistry.Register(places.NewGooglePlacesProvider(places.GooglePlacesOptions{
+			APIKey:  cfg.GooglePlacesAPIKey,
+			BaseURL: cfg.GooglePlacesBaseURL,
+		}))
+		logger.Info("google places provider enabled")
+	} else {
+		logger.Info("google places provider disabled (set COFFEELOG_GOOGLE_PLACES_API_KEY to enable)")
+	}
+
 	router := httpapi.NewRouter(httpapi.Dependencies{
 		AppName:      cfg.AppName,
 		DB:           db,
@@ -112,6 +130,8 @@ func run(ctx context.Context) error {
 		Passkeys:     passkeySvc,
 		Shops:        service.NewShopService(sqlite.NewShopStore(db), nil),
 		Reviews:      sqlite.NewReviewStore(db),
+		Search:       sqlite.NewSearchStore(db),
+		Places:       placeRegistry,
 		Photos:       sqlite.NewPhotoStore(db),
 		Blobs:        blobs,
 		WebAssets:    webFS,

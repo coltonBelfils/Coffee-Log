@@ -11,14 +11,17 @@ import (
 )
 
 const (
-	DefaultAddr         = ":8080"
-	DefaultDBPath       = "./data/coffeelog.db"
-	DefaultBlobDir      = "./data/blobs"
-	DefaultAppName      = "Coffee Log"
-	DefaultEnv          = "development"
-	DefaultLogLevel     = "info"
-	DefaultDevRPID      = "localhost"
-	MinSecretLength     = 32
+	DefaultAddr               = ":8080"
+	DefaultDBPath             = "./data/coffeelog.db"
+	DefaultBlobDir            = "./data/blobs"
+	DefaultAppName            = "Coffee Log"
+	DefaultEnv                = "development"
+	DefaultLogLevel           = "info"
+	DefaultDevRPID            = "localhost"
+	DefaultNominatimBaseURL   = "https://nominatim.openstreetmap.org"
+	DefaultNominatimUserAgent = "CoffeeLog/0.1 (self-hosted coffee catalog)"
+	DefaultGooglePlacesBaseURL = "https://places.googleapis.com"
+	MinSecretLength           = 32
 )
 
 var defaultDevRPOrigins = []string{"http://localhost:5173", "http://localhost:8080"}
@@ -33,8 +36,12 @@ type Config struct {
 	LogLevel          string
 	TokenSecret       string
 	CookieSecure      bool
-	WebAuthnRPID      string
-	WebAuthnRPOrigins []string
+	WebAuthnRPID        string
+	WebAuthnRPOrigins   []string
+	GooglePlacesAPIKey  string
+	GooglePlacesBaseURL string
+	NominatimBaseURL    string
+	NominatimUserAgent  string
 }
 
 // PasskeysConfigured reports whether WebAuthn RP ID and origins are configured.
@@ -75,8 +82,12 @@ func loadFrom(lookup func(string) (string, bool)) (Config, error) {
 		LogLevel:          strings.ToLower(envOrDefault(lookup, "COFFEELOG_LOG_LEVEL", DefaultLogLevel)),
 		TokenSecret:       envOrDefault(lookup, "COFFEELOG_TOKEN_SECRET", ""),
 		CookieSecure:      cookieSecure,
-		WebAuthnRPID:      rpID,
-		WebAuthnRPOrigins: rpOrigins,
+		WebAuthnRPID:        rpID,
+		WebAuthnRPOrigins:   rpOrigins,
+		GooglePlacesAPIKey:  envOrDefault(lookup, "COFFEELOG_GOOGLE_PLACES_API_KEY", ""),
+		GooglePlacesBaseURL: envOrDefault(lookup, "COFFEELOG_GOOGLE_PLACES_BASE_URL", DefaultGooglePlacesBaseURL),
+		NominatimBaseURL:    envOrDefault(lookup, "COFFEELOG_NOMINATIM_BASE_URL", DefaultNominatimBaseURL),
+		NominatimUserAgent:  envOrDefault(lookup, "COFFEELOG_NOMINATIM_USER_AGENT", DefaultNominatimUserAgent),
 	}
 	if err := cfg.Validate(); err != nil {
 		return Config{}, err

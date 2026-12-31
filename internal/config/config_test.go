@@ -32,6 +32,40 @@ func TestLoadDefaults(t *testing.T) {
 	if cfg.WebAuthnRPID != DefaultDevRPID || len(cfg.WebAuthnRPOrigins) != 2 || !cfg.PasskeysConfigured() {
 		t.Errorf("expected dev WebAuthn defaults, got rpID=%q origins=%v", cfg.WebAuthnRPID, cfg.WebAuthnRPOrigins)
 	}
+	if cfg.GooglePlacesAPIKey != "" {
+		t.Errorf("GooglePlacesAPIKey = %q, want empty default", cfg.GooglePlacesAPIKey)
+	}
+	if cfg.GooglePlacesBaseURL != DefaultGooglePlacesBaseURL {
+		t.Errorf("GooglePlacesBaseURL = %q, want %q", cfg.GooglePlacesBaseURL, DefaultGooglePlacesBaseURL)
+	}
+	if cfg.NominatimBaseURL != DefaultNominatimBaseURL {
+		t.Errorf("NominatimBaseURL = %q, want %q", cfg.NominatimBaseURL, DefaultNominatimBaseURL)
+	}
+	if cfg.NominatimUserAgent != DefaultNominatimUserAgent {
+		t.Errorf("NominatimUserAgent = %q, want %q", cfg.NominatimUserAgent, DefaultNominatimUserAgent)
+	}
+}
+
+func TestPlaceLookupConfigOverrides(t *testing.T) {
+	env := map[string]string{
+		"COFFEELOG_GOOGLE_PLACES_API_KEY":  "test-google-key",
+		"COFFEELOG_GOOGLE_PLACES_BASE_URL": "https://places.example.test",
+		"COFFEELOG_NOMINATIM_BASE_URL":     "https://nominatim.example.test",
+		"COFFEELOG_NOMINATIM_USER_AGENT":   "CoffeeLogTest/1.0",
+	}
+	cfg, err := loadFrom(func(k string) (string, bool) {
+		v, ok := env[k]
+		return v, ok
+	})
+	if err != nil {
+		t.Fatalf("loadFrom failed: %v", err)
+	}
+	if cfg.GooglePlacesAPIKey != "test-google-key" ||
+		cfg.GooglePlacesBaseURL != "https://places.example.test" ||
+		cfg.NominatimBaseURL != "https://nominatim.example.test" ||
+		cfg.NominatimUserAgent != "CoffeeLogTest/1.0" {
+		t.Fatalf("unexpected place lookup config: %+v", cfg)
+	}
 }
 
 func TestWebAuthnConfigValidation(t *testing.T) {
