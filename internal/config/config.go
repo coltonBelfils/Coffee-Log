@@ -4,31 +4,42 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"net/url"
 	"os"
 	"strconv"
 	"strings"
 )
 
 const (
-	DefaultAddr     = ":8080"
-	DefaultDBPath   = "./data/coffeelog.db"
-	DefaultBlobDir  = "./data/blobs"
-	DefaultAppName  = "Coffee Log"
-	DefaultEnv      = "development"
-	DefaultLogLevel = "info"
-	MinSecretLength = 32
+	DefaultAddr         = ":8080"
+	DefaultDBPath       = "./data/coffeelog.db"
+	DefaultBlobDir      = "./data/blobs"
+	DefaultAppName      = "Coffee Log"
+	DefaultEnv          = "development"
+	DefaultLogLevel     = "info"
+	DefaultDevRPID      = "localhost"
+	MinSecretLength     = 32
 )
+
+var defaultDevRPOrigins = []string{"http://localhost:5173", "http://localhost:8080"}
 
 // Config holds runtime configuration loaded from environment variables.
 type Config struct {
-	Addr         string
-	DBPath       string
-	BlobDir      string
-	AppName      string
-	Env          string
-	LogLevel     string
-	TokenSecret  string
-	CookieSecure bool
+	Addr              string
+	DBPath            string
+	BlobDir           string
+	AppName           string
+	Env               string
+	LogLevel          string
+	TokenSecret       string
+	CookieSecure      bool
+	WebAuthnRPID      string
+	WebAuthnRPOrigins []string
+}
+
+// PasskeysConfigured reports whether WebAuthn RP ID and origins are configured.
+func (c Config) PasskeysConfigured() bool {
+	return c.WebAuthnRPID != "" && len(c.WebAuthnRPOrigins) > 0
 }
 
 // Load reads configuration from COFFEELOG_* environment variables and validates it.
@@ -46,20 +57,47 @@ func loadFrom(lookup func(string) (string, bool)) (Config, error) {
 		}
 		cookieSecure = parsed
 	}
+	rpID := envOrDefault(lookup, "COFFEELOG_WEBAUTHN_RP_ID", "")
+	rpOrigins := parseCSVEnv(lookup, "COFFEELOG_WEBAUTHN_RP_ORIGINS")
+	if env == "development" {
+		if rpID == "" && len(rpOrigins) == 0 {
+			rpID = DefaultDevRPID
+			rpOrigins = append([]string(nil), defaultDevRPOrigins...)
+		}
+	}
+
 	cfg := Config{
-		Addr:         envOrDefault(lookup, "COFFEELOG_ADDR", DefaultAddr),
-		DBPath:       envOrDefault(lookup, "COFFEELOG_DB_PATH", DefaultDBPath),
-		BlobDir:      envOrDefault(lookup, "COFFEELOG_BLOB_DIR", DefaultBlobDir),
-		AppName:      envOrDefault(lookup, "COFFEELOG_APP_NAME", DefaultAppName),
-		Env:          env,
-		LogLevel:     strings.ToLower(envOrDefault(lookup, "COFFEELOG_LOG_LEVEL", DefaultLogLevel)),
-		TokenSecret:  envOrDefault(lookup, "COFFEELOG_TOKEN_SECRET", ""),
-		CookieSecure: cookieSecure,
+		Addr:              envOrDefault(lookup, "COFFEELOG_ADDR", DefaultAddr),
+		DBPath:            envOrDefault(lookup, "COFFEELOG_DB_PATH", DefaultDBPath),
+		BlobDir:           envOrDefault(lookup, "COFFEELOG_BLOB_DIR", DefaultBlobDir),
+		AppName:           envOrDefault(lookup, "COFFEELOG_APP_NAME", DefaultAppName),
+		Env:               env,
+		LogLevel:          strings.ToLower(envOrDefault(lookup, "COFFEELOG_LOG_LEVEL", DefaultLogLevel)),
+		TokenSecret:       envOrDefault(lookup, "COFFEELOG_TOKEN_SECRET", ""),
+		CookieSecure:      cookieSecure,
+		WebAuthnRPID:      rpID,
+		WebAuthnRPOrigins: rpOrigins,
 	}
 	if err := cfg.Validate(); err != nil {
 		return Config{}, err
 	}
 	return cfg, nil
+}
+
+func parseCSVEnv(lookup func(string) (string, bool), key string) []string {
+	raw, ok := lookup(key)
+	if !ok {
+		return nil
+	}
+	parts := strings.Split(raw, ",")
+	out := make([]string, 0, len(parts))
+	for _, p := range parts {
+		trimmed := strings.TrimSpace(p)
+		if trimmed != "" {
+			out = append(out, trimmed)
+		}
+	}
+	return out
 }
 
 func envOrDefault(lookup func(string) (string, bool), key, fallback string) string {
@@ -99,6 +137,15 @@ func (c Config) Validate() error {
 	}
 	if c.TokenSecret != "" && len(c.TokenSecret) < MinSecretLength {
 		errs = append(errs, fmt.Errorf("COFFEELOG_TOKEN_SECRET must be at least %d characters when set", MinSecretLength))
+	}
+	if (c.WebAuthnRPID != "") != (len(c.WebAuthnRPOrigins) > 0) {
+		errs = append(errs, errors.New("COFFEELOG_WEBAUTHN_RP_ID and COFFEELOG_WEBAUTHN_RP_ORIGINS must both be set when configuring passkeys"))
+	}
+	for _, origin := range c.WebAuthnRPOrigins {
+		u, err := url.Parse(origin)
+		if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
+			errs = append(errs, fmt.Errorf("invalid COFFEELOG_WEBAUTHN_RP_ORIGINS entry %q (must be an http:// or https:// origin)", origin))
+		}
 	}
 	if _, err := ParseLogLevel(c.LogLevel); err != nil {
 		errs = append(errs, err)

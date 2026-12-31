@@ -218,6 +218,144 @@ paths:
         '403':
           $ref: '#/components/responses/ProblemForbidden'
 
+  /auth/passkeys:
+    get:
+      tags: [Auth]
+      operationId: listPasskeys
+      summary: List the authenticated user's registered passkeys
+      responses:
+        '200':
+          description: Passkey list
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/PasskeyCredential'
+        '401':
+          $ref: '#/components/responses/ProblemUnauthorized'
+
+  /auth/passkeys/{credentialId}:
+    parameters:
+      - name: credentialId
+        in: path
+        required: true
+        schema: { type: string }
+    patch:
+      tags: [Auth]
+      operationId: renamePasskey
+      summary: Rename a registered passkey
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RenamePasskeyRequest'
+      responses:
+        '200':
+          description: Updated passkey metadata
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PasskeyCredential'
+        '404':
+          $ref: '#/components/responses/ProblemNotFound'
+    delete:
+      tags: [Auth]
+      operationId: deletePasskey
+      summary: Remove a passkey (refused with 409 if it is the user's last usable auth factor)
+      responses:
+        '204':
+          description: Deleted
+        '404':
+          $ref: '#/components/responses/ProblemNotFound'
+        '409':
+          $ref: '#/components/responses/ProblemConflict'
+
+  /auth/passkeys/register/begin:
+    post:
+      tags: [Auth]
+      operationId: beginPasskeyRegistration
+      summary: Start a WebAuthn passkey registration ceremony for the signed-in user
+      responses:
+        '200':
+          description: WebAuthn credential creation options and challenge handle
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PasskeyBeginResponse'
+        '401':
+          $ref: '#/components/responses/ProblemUnauthorized'
+
+  /auth/passkeys/register/finish:
+    post:
+      tags: [Auth]
+      operationId: finishPasskeyRegistration
+      summary: Complete a WebAuthn passkey registration ceremony
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PasskeyFinishRegisterRequest'
+      responses:
+        '201':
+          description: Passkey registered
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PasskeyCredential'
+        '401':
+          $ref: '#/components/responses/ProblemUnauthorized'
+        '422':
+          $ref: '#/components/responses/ProblemValidation'
+
+  /auth/passkeys/login/begin:
+    post:
+      tags: [Auth]
+      operationId: beginPasskeyLogin
+      security: []
+      summary: Start a discoverable or email-hinted WebAuthn passkey sign-in ceremony
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PasskeyBeginLoginRequest'
+      responses:
+        '200':
+          description: WebAuthn assertion options and challenge handle
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PasskeyBeginResponse'
+
+  /auth/passkeys/login/finish:
+    post:
+      tags: [Auth]
+      operationId: finishPasskeyLogin
+      security: []
+      summary: Verify a WebAuthn passkey assertion and issue a web session (and optional native tokens)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PasskeyFinishLoginRequest'
+      responses:
+        '200':
+          description: Authenticated session
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthSessionResponse'
+        '401':
+          $ref: '#/components/responses/ProblemUnauthorized'
+
   /shops:
     get:
       tags: [Shops]
@@ -1399,11 +1537,12 @@ components:
 
     AuthStatusResponse:
       type: object
-      required: [needs_bootstrap, invite_only, user_count]
+      required: [needs_bootstrap, invite_only, user_count, passkeys_enabled]
       properties:
         needs_bootstrap: { type: boolean }
         invite_only: { type: boolean }
         user_count: { type: integer }
+        passkeys_enabled: { type: boolean }
 
     User:
       type: object
@@ -1487,6 +1626,56 @@ components:
       properties:
         invite: { $ref: '#/components/schemas/Invite' }
         code: { type: string }
+
+    PasskeyCredential:
+      type: object
+      required: [id, nickname, clone_warning, created_at]
+      properties:
+        id: { type: string }
+        nickname: { type: string }
+        clone_warning: { type: boolean }
+        created_at: { type: string, format: date-time }
+        last_used_at: { type: ['string', 'null'], format: date-time }
+
+    PasskeyBeginResponse:
+      type: object
+      required: [challenge_id, options]
+      properties:
+        challenge_id: { type: string }
+        options:
+          type: object
+          additionalProperties: true
+
+    PasskeyFinishRegisterRequest:
+      type: object
+      required: [challenge_id, credential]
+      properties:
+        challenge_id: { type: string }
+        nickname: { type: string, maxLength: 100 }
+        credential:
+          type: object
+          additionalProperties: true
+
+    PasskeyBeginLoginRequest:
+      type: object
+      properties:
+        email: { type: string }
+
+    PasskeyFinishLoginRequest:
+      type: object
+      required: [challenge_id, credential]
+      properties:
+        challenge_id: { type: string }
+        issue_tokens: { type: boolean }
+        credential:
+          type: object
+          additionalProperties: true
+
+    RenamePasskeyRequest:
+      type: object
+      required: [nickname]
+      properties:
+        nickname: { type: string, minLength: 1, maxLength: 100 }
 
     ShopHoursInterval:
       type: object

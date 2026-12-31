@@ -50,7 +50,7 @@ describe("Auth routing", () => {
       "/api/v1/health": { status: 200, body: { status: "ok", app_name: "Coffee Log", db: "ok" } },
       "/api/v1/auth/status": {
         status: 200,
-        body: { needs_bootstrap: true, invite_only: true, user_count: 0 },
+        body: { needs_bootstrap: true, invite_only: true, user_count: 0, passkeys_enabled: true },
       },
     });
 
@@ -63,7 +63,7 @@ describe("Auth routing", () => {
       "/api/v1/health": { status: 200, body: { status: "ok", app_name: "Coffee Log", db: "ok" } },
       "/api/v1/auth/status": {
         status: 200,
-        body: { needs_bootstrap: false, invite_only: true, user_count: 1 },
+        body: { needs_bootstrap: false, invite_only: true, user_count: 1, passkeys_enabled: true },
       },
       "/api/v1/auth/me": {
         status: 401,

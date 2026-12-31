@@ -204,8 +204,8 @@ func TestInitialSchemaConstraintsAndFTS5(t *testing.T) {
 			if err != nil {
 				t.Fatalf("Migrate(migrations.FS) failed: %v", err)
 			}
-			if applied != 1 {
-				t.Errorf("applied = %d, want 1", applied)
+			if applied != 2 {
+				t.Errorf("applied = %d, want 2", applied)
 			}
 
 			// Idempotent re-run applies zero migrations.

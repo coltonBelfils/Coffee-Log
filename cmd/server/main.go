@@ -67,12 +67,31 @@ func run(ctx context.Context) error {
 		logger.Warn("COFFEELOG_TOKEN_SECRET is unset; using ephemeral development secret")
 	}
 
+	authStore := sqlite.NewAuthStore(db)
 	authSvc, err := auth.NewService(auth.Options{
-		Store:       sqlite.NewAuthStore(db),
+		Store:       authStore,
 		TokenSecret: tokenSecret,
 	})
 	if err != nil {
 		return fmt.Errorf("init auth service: %w", err)
+	}
+
+	var passkeySvc *auth.PasskeyService
+	if cfg.PasskeysConfigured() {
+		passkeySvc, err = auth.NewPasskeyService(auth.PasskeyOptions{
+			RPDisplayName: cfg.AppName,
+			RPID:          cfg.WebAuthnRPID,
+			RPOrigins:     cfg.WebAuthnRPOrigins,
+			PasskeyStore:  sqlite.NewPasskeyStore(db),
+			AuthStore:     authStore,
+			AuthService:   authSvc,
+		})
+		if err != nil {
+			return fmt.Errorf("init passkey service: %w", err)
+		}
+		logger.Info("webauthn passkeys enabled", "rp_id", cfg.WebAuthnRPID)
+	} else {
+		logger.Info("webauthn passkeys disabled (set COFFEELOG_WEBAUTHN_RP_ID and COFFEELOG_WEBAUTHN_RP_ORIGINS to enable)")
 	}
 
 	blobs, err := media.NewLocalBlobStore(cfg.BlobDir)
@@ -89,6 +108,7 @@ func run(ctx context.Context) error {
 		AppName:      cfg.AppName,
 		DB:           db,
 		Auth:         authSvc,
+		Passkeys:     passkeySvc,
 		Photos:       sqlite.NewPhotoStore(db),
 		Blobs:        blobs,
 		WebAssets:    webFS,
