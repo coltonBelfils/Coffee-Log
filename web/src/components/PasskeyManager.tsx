@@ -189,8 +189,7 @@ export function PasskeyManager({ passkeysEnabled }: { passkeysEnabled: boolean }
               <div key={cred.id} className="key-value-row">
                 {isEditing ? (
                   <form
-                    className="auth-form"
-                    style={{ width: "100%" }}
+                    className="auth-form passkey-rename-form"
                     onSubmit={(e) => handleRenameSubmit(e, cred.id)}
                   >
                     <TextField
@@ -233,7 +232,7 @@ export function PasskeyManager({ passkeysEnabled }: { passkeysEnabled: boolean }
                         </Notice>
                       ) : null}
                     </div>
-                    <div style={{ display: "flex", gap: "var(--space-2)", flexShrink: 0 }}>
+                    <div className="passkey-actions">
                       <Button
                         type="button"
                         variant="secondary"
