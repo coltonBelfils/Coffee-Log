@@ -1,0 +1,105 @@
+package httpapi
+
+import (
+	"log/slog"
+	"net/http"
+	"runtime/debug"
+	"time"
+)
+
+// Dependencies supplies collaborators for the HTTP router.
+type Dependencies struct {
+	AppName string
+	DB      Pinger
+	Logger  *slog.Logger
+}
+
+// Server owns the HTTP handler dependencies.
+type Server struct {
+	appName string
+	db      Pinger
+	logger  *slog.Logger
+}
+
+// NewRouter constructs the /api/v1 HTTP handler with logging and panic recovery.
+func NewRouter(deps Dependencies) http.Handler {
+	logger := deps.Logger
+	if logger == nil {
+		logger = slog.Default()
+	}
+	s := &Server{
+		appName: deps.AppName,
+		db:      deps.DB,
+		logger:  logger,
+	}
+
+	mux := http.NewServeMux()
+	mux.HandleFunc("GET /api/v1/health", s.handleHealth)
+	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
+		WriteProblem(w, Problem{
+			Type:   "https://coffeelog.local/problems/not-found",
+			Title:  "Not Found",
+			Status: http.StatusNotFound,
+			Detail: "route not found",
+		})
+	})
+
+	return recoverMiddleware(logger, loggingMiddleware(logger, mux))
+}
+
+type statusRecorder struct {
+	http.ResponseWriter
+	status int
+	bytes  int
+}
+
+func (r *statusRecorder) WriteHeader(code int) {
+	r.status = code
+	r.ResponseWriter.WriteHeader(code)
+}
+
+func (r *statusRecorder) Write(p []byte) (int, error) {
+	if r.status == 0 {
+		r.status = http.StatusOK
+	}
+	n, err := r.ResponseWriter.Write(p)
+	r.bytes += n
+	return n, err
+}
+
+func loggingMiddleware(logger *slog.Logger, next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		start := time.Now()
+		rec := &statusRecorder{ResponseWriter: w, status: http.StatusOK}
+		next.ServeHTTP(rec, r)
+		logger.Info("http request",
+			"method", r.Method,
+			"path", r.URL.Path,
+			"status", rec.status,
+			"bytes", rec.bytes,
+			"duration_ms", time.Since(start).Milliseconds(),
+		)
+	})
+}
+
+func recoverMiddleware(logger *slog.Logger, next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		defer func() {
+			if rec := recover(); rec != nil {
+				logger.Error("http handler panic",
+					"method", r.Method,
+					"path", r.URL.Path,
+					"panic", rec,
+					"stack", string(debug.Stack()),
+				)
+				WriteProblem(w, Problem{
+					Type:   "https://coffeelog.local/problems/internal-error",
+					Title:  "Internal Server Error",
+					Status: http.StatusInternalServerError,
+					Detail: "an unexpected error occurred",
+				})
+			}
+		}()
+		next.ServeHTTP(w, r)
+	})
+}

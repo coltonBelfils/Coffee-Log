@@ -1,0 +1,101 @@
+package main
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"log/slog"
+	"net/http"
+	"os"
+	"os/signal"
+	"syscall"
+	"time"
+
+	"coffeelog/internal/config"
+	"coffeelog/internal/httpapi"
+	"coffeelog/internal/store/sqlite"
+)
+
+func main() {
+	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
+	defer stop()
+
+	if err := run(ctx); err != nil {
+		fmt.Fprintf(os.Stderr, "coffeelog: %v\n", err)
+		os.Exit(1)
+	}
+}
+
+func run(ctx context.Context) error {
+	cfg, err := config.Load()
+	if err != nil {
+		return fmt.Errorf("load config: %w", err)
+	}
+
+	logger, err := newLogger(cfg)
+	if err != nil {
+		return fmt.Errorf("init logger: %w", err)
+	}
+
+	db, err := sqlite.Open(ctx, cfg.DBPath)
+	if err != nil {
+		return fmt.Errorf("open database: %w", err)
+	}
+	defer func() {
+		if closeErr := db.Close(); closeErr != nil {
+			logger.Error("close database failed", "error", closeErr)
+		}
+	}()
+
+	router := httpapi.NewRouter(httpapi.Dependencies{
+		AppName: cfg.AppName,
+		DB:      db,
+		Logger:  logger,
+	})
+
+	srv := &http.Server{
+		Addr:              cfg.Addr,
+		Handler:           router,
+		ReadHeaderTimeout: 5 * time.Second,
+		ReadTimeout:       15 * time.Second,
+		WriteTimeout:      30 * time.Second,
+		IdleTimeout:       60 * time.Second,
+	}
+
+	errCh := make(chan error, 1)
+	go func() {
+		logger.Info("server listening", "addr", cfg.Addr, "env", cfg.Env, "app_name", cfg.AppName)
+		if serveErr := srv.ListenAndServe(); serveErr != nil && !errors.Is(serveErr, http.ErrServerClosed) {
+			errCh <- serveErr
+		}
+		close(errCh)
+	}()
+
+	select {
+	case serveErr := <-errCh:
+		if serveErr != nil {
+			return fmt.Errorf("http server: %w", serveErr)
+		}
+		return nil
+	case <-ctx.Done():
+		logger.Info("shutting down server")
+		shutdownCtx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+		defer cancel()
+		if err := srv.Shutdown(shutdownCtx); err != nil {
+			return fmt.Errorf("graceful shutdown: %w", err)
+		}
+		return <-errCh
+	}
+}
+
+func newLogger(cfg config.Config) (*slog.Logger, error) {
+	level, err := config.ParseLogLevel(cfg.LogLevel)
+	if err != nil {
+		return nil, err
+	}
+	opts := &slog.HandlerOptions{Level: level}
+	if cfg.Env == "production" {
+		return slog.New(slog.NewJSONHandler(os.Stdout, opts)), nil
+	}
+	return slog.New(slog.NewTextHandler(os.Stdout, opts)), nil
+}
