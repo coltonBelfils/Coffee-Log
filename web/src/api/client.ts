@@ -9,10 +9,23 @@ export type Invite = components["schemas"]["Invite"];
 export type InviteCreated = components["schemas"]["InviteCreatedResponse"];
 export type PasskeyCredential = components["schemas"]["PasskeyCredential"];
 export type Shop = components["schemas"]["Shop"];
+export type ShopDetailResponse = components["schemas"]["ShopDetailResponse"];
 export type ShopFacts = components["schemas"]["ShopFacts"];
+export type ShopHoursInterval = components["schemas"]["ShopHoursInterval"];
+export type ShopExternalRef = components["schemas"]["ShopExternalRef"];
 export type ShopListResponse = components["schemas"]["ShopListResponse"];
+export type ShopReview = components["schemas"]["ShopReview"];
+export type ShopReviewListResponse = components["schemas"]["ShopReviewListResponse"];
 export type ShopReviewSummary = components["schemas"]["ShopReviewSummary"];
+export type UpsertShopReviewRequest = components["schemas"]["UpsertShopReviewRequest"];
 export type StayFormat = NonNullable<components["schemas"]["StayFormat"]>;
+export type Photo = components["schemas"]["Photo"];
+export type PhotoCategory = components["schemas"]["PhotoCategory"];
+export type Visibility = components["schemas"]["Visibility"];
+export type BinaryCounts = components["schemas"]["BinaryCounts"];
+export type CoarseCounts = components["schemas"]["CoarseCounts"];
+export type BinaryRating = components["schemas"]["BinaryRating"];
+export type CoarseRating = components["schemas"]["CoarseRating"];
 
 export class ApiProblemError extends Error {
   readonly status: number;
@@ -36,13 +49,13 @@ export class ApiProblemError extends Error {
   }
 }
 
-const baseUrl =
+export const apiBaseUrl =
   typeof window !== "undefined" && window.location.origin && window.location.origin !== "null"
     ? `${window.location.origin}/api/v1`
     : "/api/v1";
 
 export const apiClient = createClient<paths>({
-  baseUrl,
+  baseUrl: apiBaseUrl,
   credentials: "include",
   fetch: (request) => globalThis.fetch(request),
 });

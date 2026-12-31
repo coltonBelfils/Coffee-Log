@@ -10,6 +10,7 @@ import { ExplorePage } from "./pages/ExplorePage";
 import { LoginPage } from "./pages/LoginPage";
 import { PlaceholderPage } from "./pages/PlaceholderPage";
 import { RegisterPage } from "./pages/RegisterPage";
+import { ShopDetailPage } from "./pages/ShopDetailPage";
 import { useAppName, useAuthStatus, useCurrentUser } from "./state/auth";
 
 export function AppRoutes() {
@@ -117,11 +118,20 @@ export function AppRoutes() {
         <Route
           path="/shops/:shopId"
           element={
+            <ShopDetailPage
+              currentUser={user}
+              userCount={statusQuery.data?.user_count ?? 1}
+            />
+          }
+        />
+        <Route
+          path="/shops/:shopId/edit"
+          element={
             <PlaceholderPage
-              title="Shop details"
-              subtitle="Canonical facts, reviews, observations, and categorized photos."
+              title="Edit shop"
+              subtitle="Update canonical shop facts, address, and structured weekly hours."
               cardTitle="Coming up next"
-              description="The full Shop Detail page with separated Facts, Reviews, and Photos lands in COFFEE-25."
+              description="The add/edit shop form with place lookup and structured hours editor lands in COFFEE-26."
             />
           }
         />
