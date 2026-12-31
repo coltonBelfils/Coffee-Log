@@ -1,0 +1,2360 @@
+openapi: 3.1.0
+info:
+  title: Coffee Log API
+  version: 0.1.0
+  description: >
+    API-first REST contract for Coffee Log (provisional name). Strictly separates
+    Layer 1 canonical facts (shared catalog), Layer 2 per-user subjective reviews
+    and visit observations, and Layer 3 owner-only private personal notes.
+    All ratings use nullable binary (false/null/true) or 3-level coarse (1/2/3/null)
+    scales; there are no 1-5 or decimal rating scales.
+servers:
+  - url: /api/v1
+    description: Version 1 REST API
+
+security:
+  - sessionCookie: []
+  - bearerAuth: []
+
+tags:
+  - name: Health
+  - name: Auth
+  - name: Shops
+  - name: Roasters
+  - name: Beans
+  - name: Menu Items
+  - name: Reviews
+  - name: Visits
+  - name: Notes
+  - name: Photos
+  - name: Lists
+  - name: Search
+  - name: Places
+
+paths:
+  /health:
+    get:
+      tags: [Health]
+      operationId: getHealth
+      security: []
+      summary: Service and database health check
+      responses:
+        '200':
+          description: Service is healthy
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HealthResponse'
+        '503':
+          $ref: '#/components/responses/ProblemServiceUnavailable'
+
+  /auth/status:
+    get:
+      tags: [Auth]
+      operationId: getAuthStatus
+      security: []
+      summary: Check whether initial admin bootstrap is required
+      responses:
+        '200':
+          description: Bootstrap and instance mode status
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthStatusResponse'
+
+  /auth/bootstrap:
+    post:
+      tags: [Auth]
+      operationId: bootstrapAdmin
+      security: []
+      summary: Create the first admin account (permanently disabled once any user exists)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BootstrapRequest'
+      responses:
+        '201':
+          description: Admin user created and authenticated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthSessionResponse'
+        '409':
+          $ref: '#/components/responses/ProblemConflict'
+        '422':
+          $ref: '#/components/responses/ProblemValidation'
+
+  /auth/login:
+    post:
+      tags: [Auth]
+      operationId: login
+      security: []
+      summary: Authenticate with email and password
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginRequest'
+      responses:
+        '200':
+          description: Authenticated session (sets HttpOnly cookie for web; returns tokens if requested)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthSessionResponse'
+        '401':
+          $ref: '#/components/responses/ProblemUnauthorized'
+
+  /auth/logout:
+    post:
+      tags: [Auth]
+      operationId: logout
+      summary: Revoke current session or refresh token
+      responses:
+        '204':
+          description: Logged out
+
+  /auth/refresh:
+    post:
+      tags: [Auth]
+      operationId: refreshToken
+      security: []
+      summary: Rotate a native refresh token for a new access/refresh pair
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RefreshTokenRequest'
+      responses:
+        '200':
+          description: Rotated token pair
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TokenPairResponse'
+        '401':
+          $ref: '#/components/responses/ProblemUnauthorized'
+
+  /auth/register:
+    post:
+      tags: [Auth]
+      operationId: registerWithInvite
+      security: []
+      summary: Register a member account using a valid invite code
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RegisterRequest'
+      responses:
+        '201':
+          description: Account created and authenticated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthSessionResponse'
+        '403':
+          $ref: '#/components/responses/ProblemForbidden'
+        '422':
+          $ref: '#/components/responses/ProblemValidation'
+
+  /auth/me:
+    get:
+      tags: [Auth]
+      operationId: getCurrentUser
+      summary: Get the authenticated user profile
+      responses:
+        '200':
+          description: Current user
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+        '401':
+          $ref: '#/components/responses/ProblemUnauthorized'
+
+  /auth/invites:
+    get:
+      tags: [Auth]
+      operationId: listInvites
+      summary: List invite codes (admin only)
+      responses:
+        '200':
+          description: Invite list
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Invite'
+        '403':
+          $ref: '#/components/responses/ProblemForbidden'
+    post:
+      tags: [Auth]
+      operationId: createInvite
+      summary: Create an invite code (admin only)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateInviteRequest'
+      responses:
+        '201':
+          description: Invite created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InviteCreatedResponse'
+        '403':
+          $ref: '#/components/responses/ProblemForbidden'
+
+  /shops:
+    get:
+      tags: [Shops]
+      operationId: listShops
+      summary: List coffee shops with optional structured filters
+      parameters:
+        - $ref: '#/components/parameters/LimitParam'
+        - $ref: '#/components/parameters/CursorParam'
+        - name: open_now
+          in: query
+          schema: { type: boolean }
+        - name: stay_format
+          in: query
+          schema:
+            $ref: '#/components/schemas/StayFormat'
+        - name: has_wifi
+          in: query
+          schema: { type: boolean }
+        - name: has_outdoor_seating
+          in: query
+          schema: { type: boolean }
+        - name: city
+          in: query
+          schema: { type: string }
+        - name: q
+          in: query
+          schema: { type: string }
+      responses:
+        '200':
+          description: Paginated list of shops
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ShopListResponse'
+    post:
+      tags: [Shops]
+      operationId: createShop
+      summary: Create a canonical coffee shop record (Layer 1 facts)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateShopRequest'
+      responses:
+        '201':
+          description: Shop created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Shop'
+        '422':
+          $ref: '#/components/responses/ProblemValidation'
+
+  /shops/{shopId}:
+    parameters:
+      - $ref: '#/components/parameters/ShopIdParam'
+    get:
+      tags: [Shops]
+      operationId: getShopDetail
+      summary: Get shop canonical facts separated from review summaries and caller's private note
+      responses:
+        '200':
+          description: Shop detail payload with explicit 3-layer separation
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ShopDetailResponse'
+        '404':
+          $ref: '#/components/responses/ProblemNotFound'
+    patch:
+      tags: [Shops]
+      operationId: updateShop
+      summary: Update canonical shop facts (optimistic concurrency via version)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateShopRequest'
+      responses:
+        '200':
+          description: Shop updated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Shop'
+        '404':
+          $ref: '#/components/responses/ProblemNotFound'
+        '409':
+          $ref: '#/components/responses/ProblemConflict'
+        '422':
+          $ref: '#/components/responses/ProblemValidation'
+
+  /shops/{shopId}/hours:
+    parameters:
+      - $ref: '#/components/parameters/ShopIdParam'
+    put:
+      tags: [Shops]
+      operationId: replaceShopHours
+      summary: Replace weekly structured operating hours for a shop
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReplaceShopHoursRequest'
+      responses:
+        '200':
+          description: Updated shop hours
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ShopHoursResponse'
+        '404':
+          $ref: '#/components/responses/ProblemNotFound'
+        '409':
+          $ref: '#/components/responses/ProblemConflict'
+
+  /shops/{shopId}/revisions:
+    parameters:
+      - $ref: '#/components/parameters/ShopIdParam'
+      - $ref: '#/components/parameters/LimitParam'
+      - $ref: '#/components/parameters/CursorParam'
+    get:
+      tags: [Shops]
+      operationId: listShopRevisions
+      summary: List immutable audit revisions for canonical shop edits
+      responses:
+        '200':
+          description: Shop revision history
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EntityRevisionListResponse'
+        '404':
+          $ref: '#/components/responses/ProblemNotFound'
+
+  /shops/{shopId}/beans:
+    parameters:
+      - $ref: '#/components/parameters/ShopIdParam'
+    get:
+      tags: [Shops, Beans]
+      operationId: listShopBeans
+      summary: List beans carried or served at a shop
+      responses:
+        '200':
+          description: Shop beans
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/ShopBean'
+    post:
+      tags: [Shops, Beans]
+      operationId: linkShopBean
+      summary: Link a bean to a shop with retail/on-bar availability
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpsertShopBeanRequest'
+      responses:
+        '201':
+          description: Shop-bean link created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ShopBean'
+
+  /shops/{shopId}/beans/{beanId}:
+    parameters:
+      - $ref: '#/components/parameters/ShopIdParam'
+      - $ref: '#/components/parameters/BeanIdParam'
+    put:
+      tags: [Shops, Beans]
+      operationId: updateShopBean
+      summary: Update availability or pricing of a bean at a shop
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpsertShopBeanRequest'
+      responses:
+        '200':
+          description: Updated shop-bean link
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ShopBean'
+    delete:
+      tags: [Shops, Beans]
+      operationId: removeShopBean
+      summary: Remove a bean link from a shop
+      responses:
+        '204':
+          description: Removed
+
+  /shops/{shopId}/menu-items:
+    parameters:
+      - $ref: '#/components/parameters/ShopIdParam'
+    get:
+      tags: [Shops, Menu Items]
+      operationId: listShopMenuItems
+      summary: List menu items and specific offerings at a shop
+      responses:
+        '200':
+          description: Menu items
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/MenuItem'
+    post:
+      tags: [Shops, Menu Items]
+      operationId: createMenuItem
+      summary: Add a menu item or specific offering to a shop
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateMenuItemRequest'
+      responses:
+        '201':
+          description: Menu item created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MenuItem'
+
+  /menu-items/{itemId}:
+    parameters:
+      - $ref: '#/components/parameters/ItemIdParam'
+    get:
+      tags: [Menu Items]
+      operationId: getMenuItem
+      summary: Get a menu item with caller's review and private note
+      responses:
+        '200':
+          description: Menu item detail
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MenuItemDetailResponse'
+        '404':
+          $ref: '#/components/responses/ProblemNotFound'
+    patch:
+      tags: [Menu Items]
+      operationId: updateMenuItem
+      summary: Update canonical facts for a menu item
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateMenuItemRequest'
+      responses:
+        '200':
+          description: Menu item updated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MenuItem'
+        '409':
+          $ref: '#/components/responses/ProblemConflict'
+
+  /roasters:
+    get:
+      tags: [Roasters]
+      operationId: listRoasters
+      summary: List coffee roasters
+      parameters:
+        - $ref: '#/components/parameters/LimitParam'
+        - $ref: '#/components/parameters/CursorParam'
+        - name: q
+          in: query
+          schema: { type: string }
+      responses:
+        '200':
+          description: Paginated roasters
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RoasterListResponse'
+    post:
+      tags: [Roasters]
+      operationId: createRoaster
+      summary: Create a canonical roaster record
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateRoasterRequest'
+      responses:
+        '201':
+          description: Roaster created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Roaster'
+
+  /roasters/{roasterId}:
+    parameters:
+      - $ref: '#/components/parameters/RoasterIdParam'
+    get:
+      tags: [Roasters]
+      operationId: getRoasterDetail
+      summary: Get roaster facts and caller's private note
+      responses:
+        '200':
+          description: Roaster detail
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RoasterDetailResponse'
+        '404':
+          $ref: '#/components/responses/ProblemNotFound'
+    patch:
+      tags: [Roasters]
+      operationId: updateRoaster
+      summary: Update canonical roaster facts
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateRoasterRequest'
+      responses:
+        '200':
+          description: Roaster updated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Roaster'
+        '409':
+          $ref: '#/components/responses/ProblemConflict'
+
+  /beans:
+    get:
+      tags: [Beans]
+      operationId: listBeans
+      summary: Browse beans and specific roasts across roasters
+      parameters:
+        - $ref: '#/components/parameters/LimitParam'
+        - $ref: '#/components/parameters/CursorParam'
+        - name: roaster_id
+          in: query
+          schema: { type: string }
+        - name: roast_level
+          in: query
+          schema:
+            $ref: '#/components/schemas/RoastLevel'
+        - name: roast_style
+          in: query
+          schema:
+            $ref: '#/components/schemas/RoastStyle'
+        - name: processing_method
+          in: query
+          schema:
+            $ref: '#/components/schemas/ProcessingMethod'
+        - name: q
+          in: query
+          schema: { type: string }
+      responses:
+        '200':
+          description: Paginated beans
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BeanListResponse'
+    post:
+      tags: [Beans]
+      operationId: createBean
+      summary: Create a canonical bean/roast record
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateBeanRequest'
+      responses:
+        '201':
+          description: Bean created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Bean'
+
+  /beans/{beanId}:
+    parameters:
+      - $ref: '#/components/parameters/BeanIdParam'
+    get:
+      tags: [Beans]
+      operationId: getBeanDetail
+      summary: Get bean facts, review summary, caller's review, and private note
+      responses:
+        '200':
+          description: Bean detail
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BeanDetailResponse'
+        '404':
+          $ref: '#/components/responses/ProblemNotFound'
+    patch:
+      tags: [Beans]
+      operationId: updateBean
+      summary: Update canonical bean facts
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateBeanRequest'
+      responses:
+        '200':
+          description: Bean updated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Bean'
+        '409':
+          $ref: '#/components/responses/ProblemConflict'
+
+  /shops/{shopId}/reviews:
+    parameters:
+      - $ref: '#/components/parameters/ShopIdParam'
+      - $ref: '#/components/parameters/LimitParam'
+      - $ref: '#/components/parameters/CursorParam'
+    get:
+      tags: [Reviews]
+      operationId: listShopReviews
+      summary: List visible reviews for a shop
+      responses:
+        '200':
+          description: Paginated shop reviews
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ShopReviewListResponse'
+
+  /shops/{shopId}/reviews/me:
+    parameters:
+      - $ref: '#/components/parameters/ShopIdParam'
+    get:
+      tags: [Reviews]
+      operationId: getMyShopReview
+      summary: Get the caller's living review for a shop
+      responses:
+        '200':
+          description: Caller's shop review
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ShopReview'
+        '404':
+          $ref: '#/components/responses/ProblemNotFound'
+    put:
+      tags: [Reviews]
+      operationId: upsertMyShopReview
+      summary: Create or update the caller's living review for a shop
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpsertShopReviewRequest'
+      responses:
+        '200':
+          description: Saved shop review
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ShopReview'
+        '422':
+          $ref: '#/components/responses/ProblemValidation'
+    delete:
+      tags: [Reviews]
+      operationId: deleteMyShopReview
+      summary: Delete the caller's shop review
+      responses:
+        '204':
+          description: Deleted
+
+  /beans/{beanId}/reviews:
+    parameters:
+      - $ref: '#/components/parameters/BeanIdParam'
+      - $ref: '#/components/parameters/LimitParam'
+      - $ref: '#/components/parameters/CursorParam'
+    get:
+      tags: [Reviews]
+      operationId: listBeanReviews
+      summary: List visible reviews for a bean
+      responses:
+        '200':
+          description: Paginated bean reviews
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BeanReviewListResponse'
+
+  /beans/{beanId}/reviews/me:
+    parameters:
+      - $ref: '#/components/parameters/BeanIdParam'
+    get:
+      tags: [Reviews]
+      operationId: getMyBeanReview
+      summary: Get the caller's living review for a bean
+      responses:
+        '200':
+          description: Caller's bean review
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BeanReview'
+        '404':
+          $ref: '#/components/responses/ProblemNotFound'
+    put:
+      tags: [Reviews]
+      operationId: upsertMyBeanReview
+      summary: Create or update the caller's living review for a bean
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpsertBeanReviewRequest'
+      responses:
+        '200':
+          description: Saved bean review
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BeanReview'
+        '422':
+          $ref: '#/components/responses/ProblemValidation'
+    delete:
+      tags: [Reviews]
+      operationId: deleteMyBeanReview
+      summary: Delete the caller's bean review
+      responses:
+        '204':
+          description: Deleted
+
+  /menu-items/{itemId}/reviews:
+    parameters:
+      - $ref: '#/components/parameters/ItemIdParam'
+      - $ref: '#/components/parameters/LimitParam'
+      - $ref: '#/components/parameters/CursorParam'
+    get:
+      tags: [Reviews]
+      operationId: listMenuItemReviews
+      summary: List visible reviews for a menu item
+      responses:
+        '200':
+          description: Paginated menu item reviews
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MenuItemReviewListResponse'
+
+  /menu-items/{itemId}/reviews/me:
+    parameters:
+      - $ref: '#/components/parameters/ItemIdParam'
+    get:
+      tags: [Reviews]
+      operationId: getMyMenuItemReview
+      summary: Get the caller's review for a menu item
+      responses:
+        '200':
+          description: Caller's menu item review
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MenuItemReview'
+        '404':
+          $ref: '#/components/responses/ProblemNotFound'
+    put:
+      tags: [Reviews]
+      operationId: upsertMyMenuItemReview
+      summary: Create or update the caller's review for a menu item
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpsertMenuItemReviewRequest'
+      responses:
+        '200':
+          description: Saved menu item review
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MenuItemReview'
+    delete:
+      tags: [Reviews]
+      operationId: deleteMyMenuItemReview
+      summary: Delete the caller's menu item review
+      responses:
+        '204':
+          description: Deleted
+
+  /shops/{shopId}/visits:
+    parameters:
+      - $ref: '#/components/parameters/ShopIdParam'
+      - $ref: '#/components/parameters/LimitParam'
+      - $ref: '#/components/parameters/CursorParam'
+    get:
+      tags: [Visits]
+      operationId: listShopVisits
+      summary: List visible visit logs and time-of-day observations for a shop
+      responses:
+        '200':
+          description: Paginated visits
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VisitListResponse'
+    post:
+      tags: [Visits]
+      operationId: createVisit
+      summary: Record a timestamped visit check-in and time-of-day observations
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateVisitRequest'
+      responses:
+        '201':
+          description: Visit logged
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Visit'
+
+  /visits/{visitId}:
+    parameters:
+      - name: visitId
+        in: path
+        required: true
+        schema: { type: string }
+    patch:
+      tags: [Visits]
+      operationId: updateVisit
+      summary: Update caller's own visit entry
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateVisitRequest'
+      responses:
+        '200':
+          description: Updated visit
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Visit'
+        '403':
+          $ref: '#/components/responses/ProblemForbidden'
+        '404':
+          $ref: '#/components/responses/ProblemNotFound'
+    delete:
+      tags: [Visits]
+      operationId: deleteVisit
+      summary: Delete caller's own visit entry
+      responses:
+        '204':
+          description: Deleted
+
+  /notes/{targetType}/{targetId}:
+    parameters:
+      - name: targetType
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/NoteTargetType'
+      - name: targetId
+        in: path
+        required: true
+        schema: { type: string }
+    get:
+      tags: [Notes]
+      operationId: getMyNote
+      summary: Get the caller's strictly private reference note (Layer 3 — never shared)
+      responses:
+        '200':
+          description: Owner-only note
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserNote'
+        '404':
+          $ref: '#/components/responses/ProblemNotFound'
+    put:
+      tags: [Notes]
+      operationId: upsertMyNote
+      summary: Create or update the caller's strictly private reference note
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpsertUserNoteRequest'
+      responses:
+        '200':
+          description: Saved private note
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserNote'
+        '409':
+          $ref: '#/components/responses/ProblemConflict'
+    delete:
+      tags: [Notes]
+      operationId: deleteMyNote
+      summary: Delete the caller's strictly private reference note
+      responses:
+        '204':
+          description: Deleted
+
+  /photos:
+    post:
+      tags: [Photos]
+      operationId: uploadPhoto
+      summary: Upload a categorized photo stored in BlobStore (outside SQLite)
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file, target_type, target_id, category]
+              properties:
+                file:
+                  type: string
+                  format: binary
+                target_type:
+                  $ref: '#/components/schemas/PhotoTargetType'
+                target_id:
+                  type: string
+                category:
+                  $ref: '#/components/schemas/PhotoCategory'
+                caption:
+                  type: string
+                visibility:
+                  $ref: '#/components/schemas/Visibility'
+      responses:
+        '201':
+          description: Photo metadata
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Photo'
+        '422':
+          $ref: '#/components/responses/ProblemValidation'
+
+  /photos/{photoId}:
+    parameters:
+      - $ref: '#/components/parameters/PhotoIdParam'
+    delete:
+      tags: [Photos]
+      operationId: deletePhoto
+      summary: Delete a photo (owner or admin)
+      responses:
+        '204':
+          description: Deleted
+        '403':
+          $ref: '#/components/responses/ProblemForbidden'
+        '404':
+          $ref: '#/components/responses/ProblemNotFound'
+
+  /photos/{photoId}/file:
+    parameters:
+      - $ref: '#/components/parameters/PhotoIdParam'
+    get:
+      tags: [Photos]
+      operationId: getPhotoFile
+      summary: Stream original photo bytes (enforces visibility)
+      responses:
+        '200':
+          description: Image binary
+          content:
+            image/*:
+              schema:
+                type: string
+                format: binary
+        '404':
+          $ref: '#/components/responses/ProblemNotFound'
+
+  /photos/{photoId}/thumb:
+    parameters:
+      - $ref: '#/components/parameters/PhotoIdParam'
+    get:
+      tags: [Photos]
+      operationId: getPhotoThumb
+      summary: Stream web thumbnail bytes (enforces visibility)
+      responses:
+        '200':
+          description: Thumbnail image binary
+          content:
+            image/*:
+              schema:
+                type: string
+                format: binary
+        '404':
+          $ref: '#/components/responses/ProblemNotFound'
+
+  /lists:
+    get:
+      tags: [Lists]
+      operationId: listCollections
+      summary: List caller's lists and visible shared lists
+      responses:
+        '200':
+          description: Lists
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/List'
+    post:
+      tags: [Lists]
+      operationId: createList
+      summary: Create a custom list/collection
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateListRequest'
+      responses:
+        '201':
+          description: List created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/List'
+
+  /lists/{listId}:
+    parameters:
+      - $ref: '#/components/parameters/ListIdParam'
+    get:
+      tags: [Lists]
+      operationId: getList
+      summary: Get a list and its items
+      responses:
+        '200':
+          description: List detail
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ListDetailResponse'
+        '404':
+          $ref: '#/components/responses/ProblemNotFound'
+    patch:
+      tags: [Lists]
+      operationId: updateList
+      summary: Rename or change visibility of caller's list
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateListRequest'
+      responses:
+        '200':
+          description: Updated list
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/List'
+    delete:
+      tags: [Lists]
+      operationId: deleteList
+      summary: Delete a custom list
+      responses:
+        '204':
+          description: Deleted
+
+  /lists/{listId}/items/{targetType}/{targetId}:
+    parameters:
+      - $ref: '#/components/parameters/ListIdParam'
+      - name: targetType
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/ListTargetType'
+      - name: targetId
+        in: path
+        required: true
+        schema: { type: string }
+    put:
+      tags: [Lists]
+      operationId: addListItem
+      summary: Add an entity to a list
+      responses:
+        '204':
+          description: Added
+    delete:
+      tags: [Lists]
+      operationId: removeListItem
+      summary: Remove an entity from a list
+      responses:
+        '204':
+          description: Removed
+
+  /search:
+    get:
+      tags: [Search]
+      operationId: searchCatalog
+      summary: Unified FTS5 search across shops, roasters, beans, and public reviews (never private notes)
+      parameters:
+        - name: q
+          in: query
+          required: true
+          schema: { type: string, minLength: 1 }
+        - name: limit
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 50, default: 20 }
+      responses:
+        '200':
+          description: Grouped search results
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SearchResponse'
+
+  /places/search:
+    get:
+      tags: [Places]
+      operationId: searchExternalPlaces
+      summary: Search places via configured PlaceLookupProvider (Nominatim or Google Places)
+      parameters:
+        - name: q
+          in: query
+          required: true
+          schema: { type: string, minLength: 2 }
+        - name: provider
+          in: query
+          schema:
+            $ref: '#/components/schemas/PlaceProvider'
+        - name: lat
+          in: query
+          schema: { type: number }
+        - name: lng
+          in: query
+          schema: { type: number }
+      responses:
+        '200':
+          description: Candidate places
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/PlaceCandidate'
+
+  /places/{provider}/{externalId}:
+    parameters:
+      - name: provider
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/PlaceProvider'
+      - name: externalId
+        in: path
+        required: true
+        schema: { type: string }
+    get:
+      tags: [Places]
+      operationId: getExternalPlaceDetails
+      summary: Fetch structured metadata for importing a shop from a PlaceLookupProvider
+      responses:
+        '200':
+          description: Detailed place metadata
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PlaceDetail'
+        '404':
+          $ref: '#/components/responses/ProblemNotFound'
+
+components:
+  securitySchemes:
+    sessionCookie:
+      type: apiKey
+      in: cookie
+      name: coffeelog_session
+    bearerAuth:
+      type: http
+      scheme: bearer
+
+  parameters:
+    LimitParam:
+      name: limit
+      in: query
+      schema: { type: integer, minimum: 1, maximum: 100, default: 25 }
+    CursorParam:
+      name: cursor
+      in: query
+      schema: { type: string }
+    ShopIdParam:
+      name: shopId
+      in: path
+      required: true
+      schema: { type: string }
+    RoasterIdParam:
+      name: roasterId
+      in: path
+      required: true
+      schema: { type: string }
+    BeanIdParam:
+      name: beanId
+      in: path
+      required: true
+      schema: { type: string }
+    ItemIdParam:
+      name: itemId
+      in: path
+      required: true
+      schema: { type: string }
+    PhotoIdParam:
+      name: photoId
+      in: path
+      required: true
+      schema: { type: string }
+    ListIdParam:
+      name: listId
+      in: path
+      required: true
+      schema: { type: string }
+
+  responses:
+    ProblemUnauthorized:
+      description: Authentication required
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+    ProblemForbidden:
+      description: Forbidden
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+    ProblemNotFound:
+      description: Resource not found
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+    ProblemConflict:
+      description: Conflict or version mismatch
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+    ProblemValidation:
+      description: Validation failed
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+    ProblemServiceUnavailable:
+      description: Service unavailable
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+
+  schemas:
+    BinaryRating:
+      type: ['boolean', 'null']
+      description: >
+        Explicit three-state binary verdict: false = Bad/No, null = Not yet rated,
+        true = Good/Yes. Never render as a checkbox that conflates unrated and no.
+
+    CoarseRating:
+      type: ['integer', 'null']
+      enum: [1, 2, 3, null]
+      description: >
+        3-level coarse rating: 1 = Bad/Low/Scarce/Quiet, 2 = Medium/Fine/Moderate,
+        3 = Good/High/Easy/Loud, null = Not yet rated.
+
+    Visibility:
+      type: string
+      enum: [public, private]
+
+    StayFormat:
+      type: ['string', 'null']
+      enum: [grab_and_go, quick_stop, extended_stay, null]
+      description: >
+        Structural design of the shop (replaces subjective vibe tags): walk-up
+        grab-and-go stand, quick stop, or space built for extended stays.
+
+    PlaceProvider:
+      type: string
+      enum: [nominatim, google_places]
+
+    NoteTargetType:
+      type: string
+      enum: [shop, roaster, bean, menu_item]
+
+    PhotoTargetType:
+      type: string
+      enum: [shop, roaster, bean, menu_item, visit]
+
+    PhotoCategory:
+      type: string
+      enum: [exterior, interior, seating, drink, food, menu, bean_bag, roast, equipment]
+
+    ListTargetType:
+      type: string
+      enum: [shop, roaster, bean, menu_item]
+
+    RoastLevel:
+      type: string
+      enum: [light, medium_light, medium, medium_dark, dark]
+
+    RoastStyle:
+      type: string
+      enum: [filter, espresso, omni]
+
+    ProcessingMethod:
+      type: string
+      enum: [washed, natural, honey, anaerobic, co_ferment, other]
+
+    FieldError:
+      type: object
+      required: [field, message]
+      properties:
+        field: { type: string }
+        message: { type: string }
+
+    Problem:
+      type: object
+      required: [type, title, status]
+      properties:
+        type: { type: string }
+        title: { type: string }
+        status: { type: integer }
+        detail: { type: string }
+        errors:
+          type: array
+          items: { $ref: '#/components/schemas/FieldError' }
+
+    PageMeta:
+      type: object
+      properties:
+        next_cursor:
+          type: ['string', 'null']
+
+    HealthResponse:
+      type: object
+      required: [status, app_name, db]
+      properties:
+        status: { type: string, enum: [ok] }
+        app_name: { type: string }
+        db: { type: string, enum: [ok] }
+
+    AuthStatusResponse:
+      type: object
+      required: [needs_bootstrap, invite_only, user_count]
+      properties:
+        needs_bootstrap: { type: boolean }
+        invite_only: { type: boolean }
+        user_count: { type: integer }
+
+    User:
+      type: object
+      required: [id, email, display_name, role, created_at]
+      properties:
+        id: { type: string }
+        email: { type: string, format: email }
+        display_name: { type: string }
+        role: { type: string, enum: [admin, member] }
+        created_at: { type: string, format: date-time }
+
+    BootstrapRequest:
+      type: object
+      required: [email, display_name, password]
+      properties:
+        email: { type: string, format: email }
+        display_name: { type: string, minLength: 1, maxLength: 100 }
+        password: { type: string, minLength: 10 }
+
+    LoginRequest:
+      type: object
+      required: [email, password]
+      properties:
+        email: { type: string, format: email }
+        password: { type: string }
+        issue_tokens:
+          type: boolean
+          description: Request Bearer access + refresh tokens (for native clients) in addition to cookie.
+
+    RegisterRequest:
+      type: object
+      required: [invite_code, email, display_name, password]
+      properties:
+        invite_code: { type: string }
+        email: { type: string, format: email }
+        display_name: { type: string, minLength: 1, maxLength: 100 }
+        password: { type: string, minLength: 10 }
+
+    RefreshTokenRequest:
+      type: object
+      required: [refresh_token]
+      properties:
+        refresh_token: { type: string }
+
+    TokenPairResponse:
+      type: object
+      required: [access_token, refresh_token, expires_at]
+      properties:
+        access_token: { type: string }
+        refresh_token: { type: string }
+        expires_at: { type: string, format: date-time }
+
+    AuthSessionResponse:
+      type: object
+      required: [user]
+      properties:
+        user: { $ref: '#/components/schemas/User' }
+        tokens: { $ref: '#/components/schemas/TokenPairResponse' }
+
+    Invite:
+      type: object
+      required: [id, max_uses, used_count, expires_at, created_at]
+      properties:
+        id: { type: string }
+        label: { type: ['string', 'null'] }
+        max_uses: { type: integer }
+        used_count: { type: integer }
+        expires_at: { type: string, format: date-time }
+        created_at: { type: string, format: date-time }
+
+    CreateInviteRequest:
+      type: object
+      properties:
+        label: { type: ['string', 'null'] }
+        max_uses: { type: integer, minimum: 1, default: 1 }
+        expires_in_hours: { type: integer, minimum: 1, maximum: 720, default: 168 }
+
+    InviteCreatedResponse:
+      type: object
+      required: [invite, code]
+      properties:
+        invite: { $ref: '#/components/schemas/Invite' }
+        code: { type: string }
+
+    ShopHoursInterval:
+      type: object
+      required: [day_of_week, open_minute, close_minute]
+      properties:
+        day_of_week:
+          type: integer
+          minimum: 0
+          maximum: 6
+          description: 0 = Sunday, 6 = Saturday
+        open_minute:
+          type: integer
+          minimum: 0
+          maximum: 1439
+        close_minute:
+          type: integer
+          minimum: 1
+          maximum: 2880
+          description: May exceed 1440 for intervals crossing midnight.
+
+    ShopHoursResponse:
+      type: object
+      required: [intervals, open_now, version]
+      properties:
+        intervals:
+          type: array
+          items: { $ref: '#/components/schemas/ShopHoursInterval' }
+        special_hours_note: { type: ['string', 'null'] }
+        open_now: { type: ['boolean', 'null'] }
+        version: { type: integer }
+
+    ReplaceShopHoursRequest:
+      type: object
+      required: [intervals, version]
+      properties:
+        intervals:
+          type: array
+          items: { $ref: '#/components/schemas/ShopHoursInterval' }
+        special_hours_note: { type: ['string', 'null'] }
+        version: { type: integer }
+
+    ShopExternalRef:
+      type: object
+      required: [provider, external_id]
+      properties:
+        provider: { $ref: '#/components/schemas/PlaceProvider' }
+        external_id: { type: string }
+        fetched_at: { type: string, format: date-time }
+
+    ShopFacts:
+      type: object
+      description: Strictly observable canonical facts (never subjective noise, crowdedness, or vibe tags).
+      properties:
+        has_indoor_seating: { type: ['boolean', 'null'] }
+        has_outdoor_seating: { type: ['boolean', 'null'] }
+        seating_types:
+          type: array
+          items: { type: string }
+        outlet_access:
+          type: ['string', 'null']
+          enum: [none, limited, plentiful, unknown, null]
+        has_wifi: { type: ['boolean', 'null'] }
+        laptop_policy:
+          type: ['string', 'null']
+          enum: [welcomed, zones_only, weekdays_only, discouraged, unknown, null]
+        has_restroom: { type: ['boolean', 'null'] }
+        wheelchair_accessible: { type: ['boolean', 'null'] }
+        dog_friendly: { type: ['boolean', 'null'] }
+        drive_thru: { type: ['boolean', 'null'] }
+        walk_up_window: { type: ['boolean', 'null'] }
+        parking_info: { type: ['string', 'null'] }
+        transit_info: { type: ['string', 'null'] }
+        payment_methods:
+          type: array
+          items: { type: string }
+        price_tier:
+          type: ['integer', 'null']
+          enum: [1, 2, 3, 4, null]
+
+    Shop:
+      type: object
+      required: [id, name, status, version, created_at, updated_at]
+      properties:
+        id: { type: string }
+        name: { type: string }
+        brand_group: { type: ['string', 'null'] }
+        roaster_id: { type: ['string', 'null'] }
+        status:
+          type: string
+          enum: [open, temporarily_closed, permanently_closed, opening_soon]
+        stay_format: { $ref: '#/components/schemas/StayFormat' }
+        address_line1: { type: ['string', 'null'] }
+        address_line2: { type: ['string', 'null'] }
+        neighborhood: { type: ['string', 'null'] }
+        city: { type: ['string', 'null'] }
+        region: { type: ['string', 'null'] }
+        postal_code: { type: ['string', 'null'] }
+        country_code: { type: ['string', 'null'] }
+        lat: { type: ['number', 'null'] }
+        lng: { type: ['number', 'null'] }
+        timezone: { type: ['string', 'null'] }
+        website_url: { type: ['string', 'null'] }
+        instagram_handle: { type: ['string', 'null'] }
+        maps_url: { type: ['string', 'null'] }
+        special_hours_note: { type: ['string', 'null'] }
+        open_now: { type: ['boolean', 'null'] }
+        hours:
+          type: array
+          items: { $ref: '#/components/schemas/ShopHoursInterval' }
+        facts: { $ref: '#/components/schemas/ShopFacts' }
+        offerings:
+          type: object
+          additionalProperties: true
+        equipment:
+          type: object
+          additionalProperties: true
+        external_refs:
+          type: array
+          items: { $ref: '#/components/schemas/ShopExternalRef' }
+        version: { type: integer }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+
+    CreateShopRequest:
+      type: object
+      required: [name]
+      properties:
+        name: { type: string, minLength: 1, maxLength: 200 }
+        brand_group: { type: ['string', 'null'] }
+        roaster_id: { type: ['string', 'null'] }
+        status:
+          type: string
+          enum: [open, temporarily_closed, permanently_closed, opening_soon]
+          default: open
+        stay_format: { $ref: '#/components/schemas/StayFormat' }
+        address_line1: { type: ['string', 'null'] }
+        address_line2: { type: ['string', 'null'] }
+        neighborhood: { type: ['string', 'null'] }
+        city: { type: ['string', 'null'] }
+        region: { type: ['string', 'null'] }
+        postal_code: { type: ['string', 'null'] }
+        country_code: { type: ['string', 'null'] }
+        lat: { type: ['number', 'null'] }
+        lng: { type: ['number', 'null'] }
+        timezone: { type: ['string', 'null'] }
+        website_url: { type: ['string', 'null'] }
+        instagram_handle: { type: ['string', 'null'] }
+        maps_url: { type: ['string', 'null'] }
+        facts: { $ref: '#/components/schemas/ShopFacts' }
+        offerings:
+          type: object
+          additionalProperties: true
+        equipment:
+          type: object
+          additionalProperties: true
+        change_summary: { type: ['string', 'null'] }
+
+    UpdateShopRequest:
+      type: object
+      required: [version]
+      properties:
+        version: { type: integer }
+        name: { type: string, minLength: 1, maxLength: 200 }
+        brand_group: { type: ['string', 'null'] }
+        roaster_id: { type: ['string', 'null'] }
+        status:
+          type: string
+          enum: [open, temporarily_closed, permanently_closed, opening_soon]
+        stay_format: { $ref: '#/components/schemas/StayFormat' }
+        address_line1: { type: ['string', 'null'] }
+        address_line2: { type: ['string', 'null'] }
+        neighborhood: { type: ['string', 'null'] }
+        city: { type: ['string', 'null'] }
+        region: { type: ['string', 'null'] }
+        postal_code: { type: ['string', 'null'] }
+        country_code: { type: ['string', 'null'] }
+        lat: { type: ['number', 'null'] }
+        lng: { type: ['number', 'null'] }
+        timezone: { type: ['string', 'null'] }
+        website_url: { type: ['string', 'null'] }
+        instagram_handle: { type: ['string', 'null'] }
+        maps_url: { type: ['string', 'null'] }
+        facts: { $ref: '#/components/schemas/ShopFacts' }
+        offerings:
+          type: object
+          additionalProperties: true
+        equipment:
+          type: object
+          additionalProperties: true
+        change_summary: { type: ['string', 'null'] }
+
+    ShopListResponse:
+      type: object
+      required: [items, page]
+      properties:
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/Shop' }
+        page: { $ref: '#/components/schemas/PageMeta' }
+
+    BinaryCounts:
+      type: object
+      required: [negative, positive]
+      properties:
+        negative: { type: integer }
+        positive: { type: integer }
+
+    CoarseCounts:
+      type: object
+      required: [low, medium, high]
+      properties:
+        low: { type: integer }
+        medium: { type: integer }
+        high: { type: integer }
+
+    ShopReviewSummary:
+      type: object
+      description: Aggregated distributions from public reviews and visits (null counts excluded).
+      required: [review_count, visit_count]
+      properties:
+        review_count: { type: integer }
+        visit_count: { type: integer }
+        overall_rating: { $ref: '#/components/schemas/CoarseCounts' }
+        coffee_quality: { $ref: '#/components/schemas/CoarseCounts' }
+        would_return: { $ref: '#/components/schemas/BinaryCounts' }
+        worth_a_detour: { $ref: '#/components/schemas/BinaryCounts' }
+        noise_level: { $ref: '#/components/schemas/CoarseCounts' }
+        seating_availability: { $ref: '#/components/schemas/CoarseCounts' }
+        wifi_reliability: { $ref: '#/components/schemas/CoarseCounts' }
+
+    ShopDetailResponse:
+      type: object
+      required: [shop]
+      properties:
+        shop: { $ref: '#/components/schemas/Shop' }
+        review_summary: { $ref: '#/components/schemas/ShopReviewSummary' }
+        my_review:
+          oneOf:
+            - { $ref: '#/components/schemas/ShopReview' }
+            - { type: 'null' }
+        my_note:
+          oneOf:
+            - { $ref: '#/components/schemas/UserNote' }
+            - { type: 'null' }
+        photos:
+          type: array
+          items: { $ref: '#/components/schemas/Photo' }
+
+    EntityRevision:
+      type: object
+      required: [id, entity_type, entity_id, version, changed_by, snapshot_json, created_at]
+      properties:
+        id: { type: string }
+        entity_type: { type: string }
+        entity_id: { type: string }
+        version: { type: integer }
+        changed_by: { type: string }
+        change_summary: { type: ['string', 'null'] }
+        snapshot_json: { type: object, additionalProperties: true }
+        created_at: { type: string, format: date-time }
+
+    EntityRevisionListResponse:
+      type: object
+      required: [items, page]
+      properties:
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/EntityRevision' }
+        page: { $ref: '#/components/schemas/PageMeta' }
+
+    Roaster:
+      type: object
+      required: [id, name, version, created_at, updated_at]
+      properties:
+        id: { type: string }
+        name: { type: string }
+        city: { type: ['string', 'null'] }
+        country_code: { type: ['string', 'null'] }
+        website_url: { type: ['string', 'null'] }
+        description: { type: ['string', 'null'] }
+        version: { type: integer }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+
+    CreateRoasterRequest:
+      type: object
+      required: [name]
+      properties:
+        name: { type: string, minLength: 1, maxLength: 200 }
+        city: { type: ['string', 'null'] }
+        country_code: { type: ['string', 'null'] }
+        website_url: { type: ['string', 'null'] }
+        description: { type: ['string', 'null'] }
+
+    UpdateRoasterRequest:
+      type: object
+      required: [version]
+      properties:
+        version: { type: integer }
+        name: { type: string, minLength: 1, maxLength: 200 }
+        city: { type: ['string', 'null'] }
+        country_code: { type: ['string', 'null'] }
+        website_url: { type: ['string', 'null'] }
+        description: { type: ['string', 'null'] }
+
+    RoasterListResponse:
+      type: object
+      required: [items, page]
+      properties:
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/Roaster' }
+        page: { $ref: '#/components/schemas/PageMeta' }
+
+    RoasterDetailResponse:
+      type: object
+      required: [roaster]
+      properties:
+        roaster: { $ref: '#/components/schemas/Roaster' }
+        my_note:
+          oneOf:
+            - { $ref: '#/components/schemas/UserNote' }
+            - { type: 'null' }
+
+    BeanOrigin:
+      type: object
+      required: [country]
+      properties:
+        country: { type: string }
+        region: { type: ['string', 'null'] }
+        farm_or_producer: { type: ['string', 'null'] }
+        elevation_meters_min: { type: ['integer', 'null'] }
+        elevation_meters_max: { type: ['integer', 'null'] }
+        percentage: { type: ['integer', 'null'] }
+
+    Bean:
+      type: object
+      required: [id, roaster_id, name, status, version, created_at, updated_at]
+      properties:
+        id: { type: string }
+        roaster_id: { type: string }
+        name: { type: string }
+        roast_level:
+          oneOf:
+            - { $ref: '#/components/schemas/RoastLevel' }
+            - { type: 'null' }
+        roast_style:
+          oneOf:
+            - { $ref: '#/components/schemas/RoastStyle' }
+            - { type: 'null' }
+        processing_method:
+          oneOf:
+            - { $ref: '#/components/schemas/ProcessingMethod' }
+            - { type: 'null' }
+        varietal: { type: ['string', 'null'] }
+        decaf_method: { type: ['string', 'null'] }
+        roaster_tasting_notes:
+          type: array
+          items: { type: string }
+        origins:
+          type: array
+          items: { $ref: '#/components/schemas/BeanOrigin' }
+        status:
+          type: string
+          enum: [in_stock, seasonal, retired]
+        version: { type: integer }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+
+    CreateBeanRequest:
+      type: object
+      required: [roaster_id, name]
+      properties:
+        roaster_id: { type: string }
+        name: { type: string, minLength: 1, maxLength: 200 }
+        roast_level: { $ref: '#/components/schemas/RoastLevel' }
+        roast_style: { $ref: '#/components/schemas/RoastStyle' }
+        processing_method: { $ref: '#/components/schemas/ProcessingMethod' }
+        varietal: { type: ['string', 'null'] }
+        decaf_method: { type: ['string', 'null'] }
+        roaster_tasting_notes:
+          type: array
+          items: { type: string }
+        origins:
+          type: array
+          items: { $ref: '#/components/schemas/BeanOrigin' }
+        status:
+          type: string
+          enum: [in_stock, seasonal, retired]
+          default: in_stock
+
+    UpdateBeanRequest:
+      type: object
+      required: [version]
+      properties:
+        version: { type: integer }
+        name: { type: string, minLength: 1, maxLength: 200 }
+        roast_level: { $ref: '#/components/schemas/RoastLevel' }
+        roast_style: { $ref: '#/components/schemas/RoastStyle' }
+        processing_method: { $ref: '#/components/schemas/ProcessingMethod' }
+        varietal: { type: ['string', 'null'] }
+        decaf_method: { type: ['string', 'null'] }
+        roaster_tasting_notes:
+          type: array
+          items: { type: string }
+        origins:
+          type: array
+          items: { $ref: '#/components/schemas/BeanOrigin' }
+        status:
+          type: string
+          enum: [in_stock, seasonal, retired]
+
+    BeanListResponse:
+      type: object
+      required: [items, page]
+      properties:
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/Bean' }
+        page: { $ref: '#/components/schemas/PageMeta' }
+
+    BeanReviewSummary:
+      type: object
+      required: [review_count]
+      properties:
+        review_count: { type: integer }
+        overall_rating: { $ref: '#/components/schemas/CoarseCounts' }
+        would_buy_again: { $ref: '#/components/schemas/BinaryCounts' }
+
+    BeanDetailResponse:
+      type: object
+      required: [bean]
+      properties:
+        bean: { $ref: '#/components/schemas/Bean' }
+        roaster: { $ref: '#/components/schemas/Roaster' }
+        review_summary: { $ref: '#/components/schemas/BeanReviewSummary' }
+        my_review:
+          oneOf:
+            - { $ref: '#/components/schemas/BeanReview' }
+            - { type: 'null' }
+        my_note:
+          oneOf:
+            - { $ref: '#/components/schemas/UserNote' }
+            - { type: 'null' }
+
+    ShopBean:
+      type: object
+      required: [shop_id, bean_id, availability]
+      properties:
+        shop_id: { type: string }
+        bean_id: { type: string }
+        availability:
+          type: string
+          enum: [on_bar, retail_bag, both, past]
+        bag_size_grams: { type: ['integer', 'null'] }
+        bag_price_cents: { type: ['integer', 'null'] }
+        currency: { type: ['string', 'null'] }
+        last_confirmed_at: { type: ['string', 'null'], format: date-time }
+
+    UpsertShopBeanRequest:
+      type: object
+      required: [bean_id, availability]
+      properties:
+        bean_id: { type: string }
+        availability:
+          type: string
+          enum: [on_bar, retail_bag, both, past]
+        bag_size_grams: { type: ['integer', 'null'] }
+        bag_price_cents: { type: ['integer', 'null'] }
+        currency: { type: ['string', 'null'] }
+
+    MenuItem:
+      type: object
+      required: [id, shop_id, category, name, availability, version, created_at, updated_at]
+      properties:
+        id: { type: string }
+        shop_id: { type: string }
+        bean_id: { type: ['string', 'null'] }
+        category: { type: string }
+        name: { type: string }
+        description: { type: ['string', 'null'] }
+        price_cents: { type: ['integer', 'null'] }
+        currency: { type: ['string', 'null'] }
+        availability:
+          type: string
+          enum: [permanent, seasonal, discontinued]
+        version: { type: integer }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+
+    CreateMenuItemRequest:
+      type: object
+      required: [category, name]
+      properties:
+        bean_id: { type: ['string', 'null'] }
+        category: { type: string }
+        name: { type: string, minLength: 1, maxLength: 200 }
+        description: { type: ['string', 'null'] }
+        price_cents: { type: ['integer', 'null'] }
+        currency: { type: ['string', 'null'] }
+        availability:
+          type: string
+          enum: [permanent, seasonal, discontinued]
+          default: permanent
+
+    UpdateMenuItemRequest:
+      type: object
+      required: [version]
+      properties:
+        version: { type: integer }
+        bean_id: { type: ['string', 'null'] }
+        category: { type: string }
+        name: { type: string }
+        description: { type: ['string', 'null'] }
+        price_cents: { type: ['integer', 'null'] }
+        currency: { type: ['string', 'null'] }
+        availability:
+          type: string
+          enum: [permanent, seasonal, discontinued]
+
+    MenuItemDetailResponse:
+      type: object
+      required: [menu_item]
+      properties:
+        menu_item: { $ref: '#/components/schemas/MenuItem' }
+        my_review:
+          oneOf:
+            - { $ref: '#/components/schemas/MenuItemReview' }
+            - { type: 'null' }
+        my_note:
+          oneOf:
+            - { $ref: '#/components/schemas/UserNote' }
+            - { type: 'null' }
+
+    ShopReview:
+      type: object
+      required: [id, shop_id, user_id, visibility, version, created_at, updated_at]
+      properties:
+        id: { type: string }
+        shop_id: { type: string }
+        user_id: { type: string }
+        visibility: { $ref: '#/components/schemas/Visibility' }
+        overall_rating: { $ref: '#/components/schemas/CoarseRating' }
+        coffee_quality: { $ref: '#/components/schemas/CoarseRating' }
+        would_return: { $ref: '#/components/schemas/BinaryRating' }
+        worth_a_detour: { $ref: '#/components/schemas/BinaryRating' }
+        atmosphere: { $ref: '#/components/schemas/CoarseRating' }
+        seating_comfort: { $ref: '#/components/schemas/CoarseRating' }
+        workability: { $ref: '#/components/schemas/CoarseRating' }
+        service: { $ref: '#/components/schemas/CoarseRating' }
+        value: { $ref: '#/components/schemas/CoarseRating' }
+        food_and_menu: { $ref: '#/components/schemas/CoarseRating' }
+        noise_level: { $ref: '#/components/schemas/CoarseRating' }
+        seating_availability: { $ref: '#/components/schemas/CoarseRating' }
+        wifi_reliability: { $ref: '#/components/schemas/CoarseRating' }
+        body: { type: ['string', 'null'] }
+        pros: { type: ['string', 'null'] }
+        cons: { type: ['string', 'null'] }
+        version: { type: integer }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+
+    UpsertShopReviewRequest:
+      type: object
+      properties:
+        visibility: { $ref: '#/components/schemas/Visibility' }
+        overall_rating: { $ref: '#/components/schemas/CoarseRating' }
+        coffee_quality: { $ref: '#/components/schemas/CoarseRating' }
+        would_return: { $ref: '#/components/schemas/BinaryRating' }
+        worth_a_detour: { $ref: '#/components/schemas/BinaryRating' }
+        atmosphere: { $ref: '#/components/schemas/CoarseRating' }
+        seating_comfort: { $ref: '#/components/schemas/CoarseRating' }
+        workability: { $ref: '#/components/schemas/CoarseRating' }
+        service: { $ref: '#/components/schemas/CoarseRating' }
+        value: { $ref: '#/components/schemas/CoarseRating' }
+        food_and_menu: { $ref: '#/components/schemas/CoarseRating' }
+        noise_level: { $ref: '#/components/schemas/CoarseRating' }
+        seating_availability: { $ref: '#/components/schemas/CoarseRating' }
+        wifi_reliability: { $ref: '#/components/schemas/CoarseRating' }
+        body: { type: ['string', 'null'] }
+        pros: { type: ['string', 'null'] }
+        cons: { type: ['string', 'null'] }
+
+    ShopReviewListResponse:
+      type: object
+      required: [items, page]
+      properties:
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/ShopReview' }
+        page: { $ref: '#/components/schemas/PageMeta' }
+
+    BeanReview:
+      type: object
+      required: [id, bean_id, user_id, visibility, version, created_at, updated_at]
+      properties:
+        id: { type: string }
+        bean_id: { type: string }
+        user_id: { type: string }
+        visibility: { $ref: '#/components/schemas/Visibility' }
+        overall_rating: { $ref: '#/components/schemas/CoarseRating' }
+        would_buy_again: { $ref: '#/components/schemas/BinaryRating' }
+        sensory_acidity: { $ref: '#/components/schemas/CoarseRating' }
+        sensory_sweetness: { $ref: '#/components/schemas/CoarseRating' }
+        sensory_body: { $ref: '#/components/schemas/CoarseRating' }
+        sensory_clarity: { $ref: '#/components/schemas/CoarseRating' }
+        personal_tasting_notes:
+          type: array
+          items: { type: string }
+        brew_method: { type: ['string', 'null'] }
+        recipe_notes: { type: ['string', 'null'] }
+        body: { type: ['string', 'null'] }
+        version: { type: integer }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+
+    UpsertBeanReviewRequest:
+      type: object
+      properties:
+        visibility: { $ref: '#/components/schemas/Visibility' }
+        overall_rating: { $ref: '#/components/schemas/CoarseRating' }
+        would_buy_again: { $ref: '#/components/schemas/BinaryRating' }
+        sensory_acidity: { $ref: '#/components/schemas/CoarseRating' }
+        sensory_sweetness: { $ref: '#/components/schemas/CoarseRating' }
+        sensory_body: { $ref: '#/components/schemas/CoarseRating' }
+        sensory_clarity: { $ref: '#/components/schemas/CoarseRating' }
+        personal_tasting_notes:
+          type: array
+          items: { type: string }
+        brew_method: { type: ['string', 'null'] }
+        recipe_notes: { type: ['string', 'null'] }
+        body: { type: ['string', 'null'] }
+
+    BeanReviewListResponse:
+      type: object
+      required: [items, page]
+      properties:
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/BeanReview' }
+        page: { $ref: '#/components/schemas/PageMeta' }
+
+    MenuItemReview:
+      type: object
+      required: [id, menu_item_id, user_id, visibility, version, created_at, updated_at]
+      properties:
+        id: { type: string }
+        menu_item_id: { type: string }
+        user_id: { type: string }
+        visibility: { $ref: '#/components/schemas/Visibility' }
+        rating: { $ref: '#/components/schemas/CoarseRating' }
+        would_order_again: { $ref: '#/components/schemas/BinaryRating' }
+        body: { type: ['string', 'null'] }
+        version: { type: integer }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+
+    UpsertMenuItemReviewRequest:
+      type: object
+      properties:
+        visibility: { $ref: '#/components/schemas/Visibility' }
+        rating: { $ref: '#/components/schemas/CoarseRating' }
+        would_order_again: { $ref: '#/components/schemas/BinaryRating' }
+        body: { type: ['string', 'null'] }
+
+    MenuItemReviewListResponse:
+      type: object
+      required: [items, page]
+      properties:
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/MenuItemReview' }
+        page: { $ref: '#/components/schemas/PageMeta' }
+
+    Visit:
+      type: object
+      required: [id, shop_id, user_id, visited_at, visibility, created_at, updated_at]
+      properties:
+        id: { type: string }
+        shop_id: { type: string }
+        user_id: { type: string }
+        visited_at: { type: string, format: date-time }
+        stay_duration:
+          type: ['string', 'null']
+          enum: [grab_and_go, short, extended, null]
+        what_ordered: { type: ['string', 'null'] }
+        noise_level: { $ref: '#/components/schemas/CoarseRating' }
+        seating_availability: { $ref: '#/components/schemas/CoarseRating' }
+        wifi_reliability: { $ref: '#/components/schemas/CoarseRating' }
+        note: { type: ['string', 'null'] }
+        visibility: { $ref: '#/components/schemas/Visibility' }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+
+    CreateVisitRequest:
+      type: object
+      required: [visited_at]
+      properties:
+        visited_at: { type: string, format: date-time }
+        stay_duration:
+          type: ['string', 'null']
+          enum: [grab_and_go, short, extended, null]
+        what_ordered: { type: ['string', 'null'] }
+        noise_level: { $ref: '#/components/schemas/CoarseRating' }
+        seating_availability: { $ref: '#/components/schemas/CoarseRating' }
+        wifi_reliability: { $ref: '#/components/schemas/CoarseRating' }
+        note: { type: ['string', 'null'] }
+        visibility: { $ref: '#/components/schemas/Visibility' }
+
+    UpdateVisitRequest:
+      type: object
+      properties:
+        visited_at: { type: string, format: date-time }
+        stay_duration:
+          type: ['string', 'null']
+          enum: [grab_and_go, short, extended, null]
+        what_ordered: { type: ['string', 'null'] }
+        noise_level: { $ref: '#/components/schemas/CoarseRating' }
+        seating_availability: { $ref: '#/components/schemas/CoarseRating' }
+        wifi_reliability: { $ref: '#/components/schemas/CoarseRating' }
+        note: { type: ['string', 'null'] }
+        visibility: { $ref: '#/components/schemas/Visibility' }
+
+    VisitListResponse:
+      type: object
+      required: [items, page]
+      properties:
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/Visit' }
+        page: { $ref: '#/components/schemas/PageMeta' }
+
+    UserNote:
+      type: object
+      description: >
+        Layer 3 strictly private personal reference note. Always scoped to the
+        authenticated owner; intentionally has no visibility field.
+      required: [id, target_type, target_id, body, version, created_at, updated_at]
+      properties:
+        id: { type: string }
+        target_type: { $ref: '#/components/schemas/NoteTargetType' }
+        target_id: { type: string }
+        body: { type: string }
+        version: { type: integer }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+
+    UpsertUserNoteRequest:
+      type: object
+      required: [body]
+      properties:
+        body: { type: string }
+        version:
+          type: ['integer', 'null']
+          description: Expected current version when updating an existing note.
+
+    Photo:
+      type: object
+      required: [id, target_type, target_id, category, uploaded_by, visibility, mime_type, size_bytes, url, thumb_url, created_at]
+      properties:
+        id: { type: string }
+        target_type: { $ref: '#/components/schemas/PhotoTargetType' }
+        target_id: { type: string }
+        category: { $ref: '#/components/schemas/PhotoCategory' }
+        uploaded_by: { type: string }
+        visibility: { $ref: '#/components/schemas/Visibility' }
+        mime_type: { type: string }
+        width: { type: ['integer', 'null'] }
+        height: { type: ['integer', 'null'] }
+        size_bytes: { type: integer }
+        caption: { type: ['string', 'null'] }
+        url: { type: string }
+        thumb_url: { type: string }
+        created_at: { type: string, format: date-time }
+
+    List:
+      type: object
+      required: [id, owner_id, name, is_system, visibility, created_at, updated_at]
+      properties:
+        id: { type: string }
+        owner_id: { type: string }
+        name: { type: string }
+        description: { type: ['string', 'null'] }
+        is_system: { type: boolean }
+        visibility: { $ref: '#/components/schemas/Visibility' }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+
+    ListItem:
+      type: object
+      required: [list_id, target_type, target_id, added_at]
+      properties:
+        list_id: { type: string }
+        target_type: { $ref: '#/components/schemas/ListTargetType' }
+        target_id: { type: string }
+        added_at: { type: string, format: date-time }
+
+    ListDetailResponse:
+      type: object
+      required: [list, items]
+      properties:
+        list: { $ref: '#/components/schemas/List' }
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/ListItem' }
+
+    CreateListRequest:
+      type: object
+      required: [name]
+      properties:
+        name: { type: string, minLength: 1, maxLength: 120 }
+        description: { type: ['string', 'null'] }
+        visibility: { $ref: '#/components/schemas/Visibility' }
+
+    UpdateListRequest:
+      type: object
+      properties:
+        name: { type: string, minLength: 1, maxLength: 120 }
+        description: { type: ['string', 'null'] }
+        visibility: { $ref: '#/components/schemas/Visibility' }
+
+    SearchHit:
+      type: object
+      required: [entity_type, entity_id, title]
+      properties:
+        entity_type:
+          type: string
+          enum: [shop, roaster, bean, shop_review, bean_review]
+        entity_id: { type: string }
+        title: { type: string }
+        snippet: { type: ['string', 'null'] }
+
+    SearchResponse:
+      type: object
+      required: [hits]
+      properties:
+        hits:
+          type: array
+          items: { $ref: '#/components/schemas/SearchHit' }
+
+    PlaceCandidate:
+      type: object
+      required: [provider, external_id, name]
+      properties:
+        provider: { $ref: '#/components/schemas/PlaceProvider' }
+        external_id: { type: string }
+        name: { type: string }
+        formatted_address: { type: ['string', 'null'] }
+        lat: { type: ['number', 'null'] }
+        lng: { type: ['number', 'null'] }
+
+    PlaceDetail:
+      type: object
+      required: [provider, external_id, name]
+      properties:
+        provider: { $ref: '#/components/schemas/PlaceProvider' }
+        external_id: { type: string }
+        name: { type: string }
+        address_line1: { type: ['string', 'null'] }
+        city: { type: ['string', 'null'] }
+        region: { type: ['string', 'null'] }
+        postal_code: { type: ['string', 'null'] }
+        country_code: { type: ['string', 'null'] }
+        lat: { type: ['number', 'null'] }
+        lng: { type: ['number', 'null'] }
+        timezone: { type: ['string', 'null'] }
+        website_url: { type: ['string', 'null'] }
+        maps_url: { type: ['string', 'null'] }
+        hours:
+          type: array
+          items: { $ref: '#/components/schemas/ShopHoursInterval' }
