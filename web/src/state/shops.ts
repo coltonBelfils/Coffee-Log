@@ -3,15 +3,23 @@ import {
   apiBaseUrl,
   apiClient,
   toApiError,
+  type CreateShopRequest,
   type Photo,
   type PhotoCategory,
+  type PlaceCandidate,
+  type PlaceDetail,
+  type PlaceProvider,
+  type ReplaceShopHoursRequest,
   type Shop,
   type ShopDetailResponse,
   type ShopHoursInterval,
+  type ShopHoursResponse,
   type ShopListResponse,
   type ShopReview,
   type ShopReviewListResponse,
+  type ShopStatus,
   type StayFormat,
+  type UpdateShopRequest,
   type UpsertShopReviewRequest,
   type Visibility,
 } from "../api/client";
@@ -45,6 +53,90 @@ export const STAY_FORMAT_DESCRIPTIONS: Record<StayFormat, string> = {
 };
 
 export const STAY_FORMAT_OPTIONS: StayFormat[] = ["grab_and_go", "quick_stop", "extended_stay"];
+
+export const SHOP_STATUS_OPTIONS: readonly ShopStatus[] = [
+  "open",
+  "opening_soon",
+  "temporarily_closed",
+  "permanently_closed",
+];
+
+export const SHOP_STATUS_LABELS: Record<ShopStatus, string> = {
+  open: "Open",
+  opening_soon: "Opening soon",
+  temporarily_closed: "Temporarily closed",
+  permanently_closed: "Permanently closed",
+};
+
+export const PLACE_PROVIDER_LABELS: Record<PlaceProvider, string> = {
+  nominatim: "OpenStreetMap (Nominatim)",
+  google_places: "Google Places",
+};
+
+export const OUTLET_ACCESS_OPTIONS = ["none", "limited", "plentiful", "unknown"] as const;
+export type OutletAccess = (typeof OUTLET_ACCESS_OPTIONS)[number];
+
+export const OUTLET_ACCESS_LABELS: Record<OutletAccess, string> = {
+  none: "None",
+  limited: "Limited",
+  plentiful: "Plentiful",
+  unknown: "Unknown",
+};
+
+export const LAPTOP_POLICY_OPTIONS = [
+  "welcomed",
+  "zones_only",
+  "weekdays_only",
+  "discouraged",
+  "unknown",
+] as const;
+export type LaptopPolicy = (typeof LAPTOP_POLICY_OPTIONS)[number];
+
+export const LAPTOP_POLICY_LABELS: Record<LaptopPolicy, string> = {
+  welcomed: "Welcomed",
+  zones_only: "Designated zones only",
+  weekdays_only: "Weekdays only",
+  discouraged: "Discouraged",
+  unknown: "Unknown",
+};
+
+export const SEATING_TYPE_OPTIONS = [
+  "counter",
+  "tables",
+  "booths",
+  "patio",
+  "bar",
+  "communal",
+  "standing",
+] as const;
+
+export const PAYMENT_METHOD_OPTIONS = [
+  "card",
+  "cash",
+  "apple_pay",
+  "google_pay",
+  "contactless",
+] as const;
+
+export const PRICE_TIER_OPTIONS = [1, 2, 3, 4] as const;
+
+export const OFFERING_TOGGLE_OPTIONS: ReadonlyArray<{ key: string; label: string }> = [
+  { key: "espresso", label: "Espresso" },
+  { key: "pour_over", label: "Pour-over" },
+  { key: "batch_brew", label: "Batch brew" },
+  { key: "cold_brew", label: "Cold brew" },
+  { key: "nitro", label: "Nitro" },
+  { key: "single_origin_espresso", label: "Single-origin espresso" },
+  { key: "decaf_espresso", label: "Decaf espresso" },
+  { key: "decaf_filter", label: "Decaf filter" },
+  { key: "tea_matcha", label: "Tea & matcha" },
+  { key: "alt_milks", label: "Alternative milks" },
+  { key: "pastries", label: "Pastries" },
+  { key: "full_kitchen", label: "Full kitchen" },
+  { key: "vegan_options", label: "Vegan options" },
+  { key: "gluten_free_options", label: "Gluten-free options" },
+  { key: "retail_beans", label: "Retail beans" },
+];
 
 export const SHOP_PHOTO_CATEGORIES: readonly PhotoCategory[] = [
   "exterior",
@@ -218,6 +310,121 @@ export function useShopReviewsQuery(shopId: string | undefined, enabled: boolean
         throw toApiError(problem ?? "Failed to load shop reviews.", response.status);
       }
       return data;
+    },
+  });
+}
+
+export async function searchExternalPlaces(params: {
+  q: string;
+  provider: PlaceProvider;
+  lat?: number;
+  lng?: number;
+}): Promise<PlaceCandidate[]> {
+  const query: {
+    q: string;
+    provider: PlaceProvider;
+    lat?: number;
+    lng?: number;
+  } = {
+    q: params.q.trim(),
+    provider: params.provider,
+  };
+
+  if (
+    typeof params.lat === "number" &&
+    typeof params.lng === "number" &&
+    Number.isFinite(params.lat) &&
+    Number.isFinite(params.lng) &&
+    params.lat >= -90 &&
+    params.lat <= 90 &&
+    params.lng >= -180 &&
+    params.lng <= 180
+  ) {
+    query.lat = params.lat;
+    query.lng = params.lng;
+  }
+
+  const { data, error, response } = await apiClient.GET("/places/search", {
+    params: { query },
+  });
+  if (!response.ok || !data) {
+    const problem: unknown = error;
+    throw toApiError(problem ?? "Failed to search places.", response.status);
+  }
+  return data.items ?? [];
+}
+
+export async function getExternalPlaceDetail(
+  provider: PlaceProvider,
+  externalId: string,
+): Promise<PlaceDetail> {
+  const { data, error, response } = await apiClient.GET("/places/{provider}/{externalId}", {
+    params: { path: { provider, externalId } },
+  });
+  if (!response.ok || !data) {
+    const problem: unknown = error;
+    throw toApiError(problem ?? "Failed to fetch place details.", response.status);
+  }
+  return data;
+}
+
+export function useCreateShopMutation() {
+  const qc = useQueryClient();
+  return useMutation<Shop, Error, CreateShopRequest>({
+    mutationFn: async (body) => {
+      const { data, error, response } = await apiClient.POST("/shops", {
+        body,
+      });
+      if (!response.ok || !data) {
+        const problem: unknown = error;
+        throw toApiError(problem ?? "Failed to create shop.", response.status);
+      }
+      return data;
+    },
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: shopKeys.all });
+    },
+  });
+}
+
+export function useUpdateShopMutation(shopId: string) {
+  const qc = useQueryClient();
+  return useMutation<Shop, Error, UpdateShopRequest>({
+    mutationFn: async (body) => {
+      const { data, error, response } = await apiClient.PATCH("/shops/{shopId}", {
+        params: { path: { shopId } },
+        body,
+      });
+      if (!response.ok || !data) {
+        const problem: unknown = error;
+        throw toApiError(problem ?? "Failed to update shop.", response.status);
+      }
+      return data;
+    },
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: shopKeys.detail(shopId) });
+      void qc.invalidateQueries({ queryKey: shopKeys.all });
+    },
+  });
+}
+
+export function useReplaceShopHoursMutation() {
+  const qc = useQueryClient();
+  return useMutation<ShopHoursResponse, Error, { shopId: string; body: ReplaceShopHoursRequest }>({
+    mutationFn: async ({ shopId, body }) => {
+      const { data, error, response } = await apiClient.PUT("/shops/{shopId}/hours", {
+        params: { path: { shopId } },
+        body,
+      });
+      if (!response.ok || !data) {
+        const problem: unknown = error;
+        throw toApiError(problem ?? "Failed to save operating hours.", response.status);
+      }
+      return data;
+    },
+    onSuccess: (_data, variables) => {
+      void qc.invalidateQueries({ queryKey: shopKeys.detail(variables.shopId) });
+      void qc.invalidateQueries({ queryKey: shopKeys.all });
     },
   });
 }

@@ -11,6 +11,7 @@ import { LoginPage } from "./pages/LoginPage";
 import { PlaceholderPage } from "./pages/PlaceholderPage";
 import { RegisterPage } from "./pages/RegisterPage";
 import { ShopDetailPage } from "./pages/ShopDetailPage";
+import { ShopFormPage } from "./pages/ShopFormPage";
 import { useAppName, useAuthStatus, useCurrentUser } from "./state/auth";
 
 export function AppRoutes() {
@@ -104,17 +105,7 @@ export function AppRoutes() {
     <Routes>
       <Route element={<AppShell appName={appName} />}>
         <Route path="/" element={<ExplorePage />} />
-        <Route
-          path="/shops/new"
-          element={
-            <PlaceholderPage
-              title="Add shop"
-              subtitle="Import from Nominatim or Google Places, or enter shop facts manually."
-              cardTitle="Coming up next"
-              description="The add/edit shop form with place lookup and structured hours editor lands in COFFEE-26."
-            />
-          }
-        />
+        <Route path="/shops/new" element={<ShopFormPage mode="create" />} />
         <Route
           path="/shops/:shopId"
           element={
@@ -124,17 +115,7 @@ export function AppRoutes() {
             />
           }
         />
-        <Route
-          path="/shops/:shopId/edit"
-          element={
-            <PlaceholderPage
-              title="Edit shop"
-              subtitle="Update canonical shop facts, address, and structured weekly hours."
-              cardTitle="Coming up next"
-              description="The add/edit shop form with place lookup and structured hours editor lands in COFFEE-26."
-            />
-          }
-        />
+        <Route path="/shops/:shopId/edit" element={<ShopFormPage mode="edit" />} />
         <Route
           path="/beans"
           element={
