@@ -7,6 +7,8 @@ import (
 	"time"
 
 	"coffeelog/internal/auth"
+	"coffeelog/internal/media"
+	"coffeelog/internal/store"
 )
 
 // Dependencies supplies collaborators for the HTTP router.
@@ -14,6 +16,8 @@ type Dependencies struct {
 	AppName      string
 	DB           Pinger
 	Auth         *auth.Service
+	Photos       store.PhotoStore
+	Blobs        media.BlobStore
 	CookieSecure bool
 	Logger       *slog.Logger
 }
@@ -23,6 +27,8 @@ type Server struct {
 	appName      string
 	db           Pinger
 	auth         *auth.Service
+	photos       store.PhotoStore
+	blobs        media.BlobStore
 	cookieSecure bool
 	logger       *slog.Logger
 }
@@ -37,6 +43,8 @@ func NewRouter(deps Dependencies) http.Handler {
 		appName:      deps.AppName,
 		db:           deps.DB,
 		auth:         deps.Auth,
+		photos:       deps.Photos,
+		blobs:        deps.Blobs,
 		cookieSecure: deps.CookieSecure,
 		logger:       logger,
 	}
@@ -54,6 +62,13 @@ func NewRouter(deps Dependencies) http.Handler {
 		mux.HandleFunc("GET /api/v1/auth/me", s.requireAuth(s.handleMe))
 		mux.HandleFunc("GET /api/v1/auth/invites", s.requireAdmin(s.handleListInvites))
 		mux.HandleFunc("POST /api/v1/auth/invites", s.requireAdmin(s.handleCreateInvite))
+	}
+
+	if s.photos != nil && s.blobs != nil {
+		mux.HandleFunc("POST /api/v1/photos", s.requireAuth(s.handleUploadPhoto))
+		mux.HandleFunc("GET /api/v1/photos/{photoId}/file", s.requireAuth(s.handleGetPhotoFile))
+		mux.HandleFunc("GET /api/v1/photos/{photoId}/thumb", s.requireAuth(s.handleGetPhotoThumb))
+		mux.HandleFunc("DELETE /api/v1/photos/{photoId}", s.requireAuth(s.handleDeletePhoto))
 	}
 
 	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {

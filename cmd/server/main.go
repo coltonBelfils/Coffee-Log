@@ -15,6 +15,7 @@ import (
 	"coffeelog/internal/auth"
 	"coffeelog/internal/config"
 	"coffeelog/internal/httpapi"
+	"coffeelog/internal/media"
 	"coffeelog/internal/store/sqlite"
 	"coffeelog/migrations"
 )
@@ -73,10 +74,17 @@ func run(ctx context.Context) error {
 		return fmt.Errorf("init auth service: %w", err)
 	}
 
+	blobs, err := media.NewLocalBlobStore(cfg.BlobDir)
+	if err != nil {
+		return fmt.Errorf("init blob store: %w", err)
+	}
+
 	router := httpapi.NewRouter(httpapi.Dependencies{
 		AppName:      cfg.AppName,
 		DB:           db,
 		Auth:         authSvc,
+		Photos:       sqlite.NewPhotoStore(db),
+		Blobs:        blobs,
 		CookieSecure: cfg.CookieSecure,
 		Logger:       logger,
 	})
