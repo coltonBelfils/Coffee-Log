@@ -67,6 +67,52 @@ export const SHOP_BINARY_SCALES = {
   },
 } as const;
 
+export const BEAN_COARSE_SCALES = {
+  overall_rating: {
+    label: "Overall",
+    labels: ["Bad", "Medium", "Good"] as const,
+  },
+  sensory_acidity: {
+    label: "Acidity",
+    labels: ["Low", "Medium", "High"] as const,
+  },
+  sensory_sweetness: {
+    label: "Sweetness",
+    labels: ["Low", "Medium", "High"] as const,
+  },
+  sensory_body: {
+    label: "Body",
+    labels: ["Low", "Medium", "High"] as const,
+  },
+  sensory_clarity: {
+    label: "Clarity",
+    labels: ["Low", "Medium", "High"] as const,
+  },
+} as const satisfies Record<string, { label: string; labels: CoarseScaleLabels }>;
+
+export const BEAN_BINARY_SCALES = {
+  would_buy_again: {
+    label: "Would buy again",
+    negativeLabel: "No",
+    positiveLabel: "Yes",
+  },
+} as const;
+
+export const MENU_ITEM_COARSE_SCALES = {
+  rating: {
+    label: "Rating",
+    labels: ["Bad (Skip)", "Medium (Good)", "Good (Must-order)"] as const,
+  },
+} as const satisfies Record<string, { label: string; labels: CoarseScaleLabels }>;
+
+export const MENU_ITEM_BINARY_SCALES = {
+  would_order_again: {
+    label: "Would order again",
+    negativeLabel: "No",
+    positiveLabel: "Yes",
+  },
+} as const;
+
 export function formatCoarseValue(
   value: CoarseRating | undefined,
   labels: CoarseScaleLabels,

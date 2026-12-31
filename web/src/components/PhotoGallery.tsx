@@ -1,19 +1,28 @@
 import { useEffect, useId, useMemo, useRef, useState, type FormEvent } from "react";
-import type { Photo, PhotoCategory, User, Visibility } from "../api/client";
+import type { Photo, PhotoCategory, PhotoTargetType, User, Visibility } from "../api/client";
 import {
   MAX_PHOTO_BYTES,
   PHOTO_CATEGORY_LABELS,
   SHOP_PHOTO_CATEGORIES,
-  useDeletePhotoMutation,
-  useUploadPhotoMutation,
+  shopKeys,
+  useDeleteTargetPhotoMutation,
+  useUploadTargetPhotoMutation,
 } from "../state/shops";
 import { Button } from "./ui/Button";
 import { Notice } from "./ui/Notice";
 import { TextField } from "./ui/TextField";
 
 export interface PhotoGalleryProps {
-  shopId: string;
-  shopName: string;
+  /** Backwards-compatible Shop shorthand props */
+  shopId?: string;
+  shopName?: string;
+  /** Generalized target props for roaster/bean/menu_item reuse */
+  targetType?: PhotoTargetType;
+  targetId?: string;
+  targetName?: string;
+  categories?: readonly PhotoCategory[];
+  defaultCategory?: PhotoCategory;
+  invalidateKeys?: readonly (readonly unknown[])[];
   photos: Photo[];
   currentUser: User | null | undefined;
   isMultiUser: boolean;
@@ -22,20 +31,41 @@ export interface PhotoGalleryProps {
 export function PhotoGallery({
   shopId,
   shopName,
+  targetType = "shop",
+  targetId,
+  targetName,
+  categories = SHOP_PHOTO_CATEGORIES,
+  defaultCategory,
+  invalidateKeys,
   photos,
   currentUser,
   isMultiUser,
 }: PhotoGalleryProps) {
+  const effectiveTargetId = targetId ?? shopId ?? "";
+  const effectiveTargetName = targetName ?? shopName ?? "Item";
+  const effectiveInvalidateKeys = useMemo<readonly (readonly unknown[])[]>(() => {
+    if (invalidateKeys && invalidateKeys.length > 0) {
+      return invalidateKeys;
+    }
+    return targetType === "shop" && effectiveTargetId ? [shopKeys.detail(effectiveTargetId)] : [];
+  }, [invalidateKeys, targetType, effectiveTargetId]);
+
   const fileInputId = useId();
   const categorySelectId = useId();
+  const headingId = useId();
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
-  const uploadMutation = useUploadPhotoMutation(shopId);
-  const deleteMutation = useDeletePhotoMutation(shopId);
+  const uploadMutation = useUploadTargetPhotoMutation(
+    targetType,
+    effectiveTargetId,
+    effectiveInvalidateKeys,
+  );
+  const deleteMutation = useDeleteTargetPhotoMutation(effectiveInvalidateKeys);
 
+  const initialCategory = defaultCategory ?? categories[0] ?? "exterior";
   const [showUploadForm, setShowUploadForm] = useState(false);
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
-  const [category, setCategory] = useState<PhotoCategory>("exterior");
+  const [category, setCategory] = useState<PhotoCategory>(initialCategory);
   const [caption, setCaption] = useState("");
   const [visibility, setVisibility] = useState<Visibility>("public");
   const [uploadError, setUploadError] = useState<string | null>(null);
@@ -53,12 +83,14 @@ export function PhotoGallery({
     for (const photo of photos) {
       counts.set(photo.category, (counts.get(photo.category) ?? 0) + 1);
     }
-    return SHOP_PHOTO_CATEGORIES.filter((cat) => (counts.get(cat) ?? 0) > 0).map((cat) => ({
-      category: cat,
-      label: PHOTO_CATEGORY_LABELS[cat],
-      count: counts.get(cat) ?? 0,
-    }));
-  }, [photos]);
+    return categories
+      .filter((cat) => (counts.get(cat) ?? 0) > 0)
+      .map((cat) => ({
+        category: cat,
+        label: PHOTO_CATEGORY_LABELS[cat],
+        count: counts.get(cat) ?? 0,
+      }));
+  }, [photos, categories]);
 
   useEffect(() => {
     if (
@@ -175,14 +207,11 @@ export function PhotoGallery({
   }
 
   return (
-    <section
-      className="detail-section detail-section--photos"
-      aria-labelledby="shop-photos-heading"
-    >
+    <section className="detail-section detail-section--photos" aria-labelledby={headingId}>
       <header className="detail-section__header">
         <div>
           <p className="detail-eyebrow">Visual catalog</p>
-          <h2 id="shop-photos-heading" className="detail-section__title">
+          <h2 id={headingId} className="detail-section__title">
             Photos
             {photos.length > 0 ? <span className="detail-count-badge">{photos.length}</span> : null}
           </h2>
@@ -227,7 +256,7 @@ export function PhotoGallery({
                 value={category}
                 onChange={(e) => setCategory(e.target.value as PhotoCategory)}
               >
-                {SHOP_PHOTO_CATEGORIES.map((cat) => (
+                {categories.map((cat) => (
                   <option key={cat} value={cat}>
                     {PHOTO_CATEGORY_LABELS[cat]}
                   </option>
@@ -309,7 +338,7 @@ export function PhotoGallery({
           <div className="photo-grid">
             {filteredPhotos.map((photo) => {
               const catLabel = PHOTO_CATEGORY_LABELS[photo.category];
-              const altText = photo.caption?.trim() || `${shopName} — ${catLabel}`;
+              const altText = photo.caption?.trim() || `${effectiveTargetName} — ${catLabel}`;
               const deletable = canDeletePhoto(photo);
               const confirming = confirmDeleteId === photo.id;
 
@@ -405,7 +434,7 @@ export function PhotoGallery({
               src={lightboxPhoto.url}
               alt={
                 lightboxPhoto.caption?.trim() ||
-                `${shopName} — ${PHOTO_CATEGORY_LABELS[lightboxPhoto.category]}`
+                `${effectiveTargetName} — ${PHOTO_CATEGORY_LABELS[lightboxPhoto.category]}`
               }
               className="photo-lightbox__image"
             />

@@ -118,6 +118,24 @@ describe("ShopDetailPage", () => {
           headers: { "Content-Type": "application/json" },
         });
       }
+      if (url.pathname === "/api/v1/shops/shop-1/beans") {
+        return new Response(JSON.stringify({ items: [] }), {
+          status: 200,
+          headers: { "Content-Type": "application/json" },
+        });
+      }
+      if (url.pathname === "/api/v1/shops/shop-1/menu-items") {
+        return new Response(
+          JSON.stringify({ items: [], review_summaries: {}, my_reviews: {} }),
+          { status: 200, headers: { "Content-Type": "application/json" } },
+        );
+      }
+      if (url.pathname === "/api/v1/shops/shop-1/visits") {
+        return new Response(
+          JSON.stringify({ items: [], page: { next_cursor: null } }),
+          { status: 200, headers: { "Content-Type": "application/json" } },
+        );
+      }
       return new Response("{}", { status: 404 });
     });
 
@@ -125,8 +143,12 @@ describe("ShopDetailPage", () => {
 
     expect(await screen.findByRole("heading", { name: "Coava Coffee" })).toBeInTheDocument();
     expect(screen.getByRole("region", { name: "Facts" })).toBeInTheDocument();
+    expect(screen.getByRole("region", { name: /Beans carried/ })).toBeInTheDocument();
+    expect(screen.getByRole("region", { name: /Menu offerings/ })).toBeInTheDocument();
     expect(screen.getByRole("region", { name: /Photos/ })).toBeInTheDocument();
+    expect(screen.getByRole("region", { name: "My Private Note" })).toBeInTheDocument();
     expect(screen.getByRole("region", { name: "Your review & observations" })).toBeInTheDocument();
+    expect(screen.getByRole("region", { name: /Visits/ })).toBeInTheDocument();
 
     expect(screen.queryByText("Community summary & observations")).not.toBeInTheDocument();
     expect(screen.queryByText("Other reviews")).not.toBeInTheDocument();
@@ -150,6 +172,24 @@ describe("ShopDetailPage", () => {
             items: [baseDetail.my_review, otherReview],
             page: { next_cursor: null },
           }),
+          { status: 200, headers: { "Content-Type": "application/json" } },
+        );
+      }
+      if (url.pathname === "/api/v1/shops/shop-1/beans") {
+        return new Response(JSON.stringify({ items: [] }), {
+          status: 200,
+          headers: { "Content-Type": "application/json" },
+        });
+      }
+      if (url.pathname === "/api/v1/shops/shop-1/menu-items") {
+        return new Response(
+          JSON.stringify({ items: [], review_summaries: {}, my_reviews: {} }),
+          { status: 200, headers: { "Content-Type": "application/json" } },
+        );
+      }
+      if (url.pathname === "/api/v1/shops/shop-1/visits") {
+        return new Response(
+          JSON.stringify({ items: [], page: { next_cursor: null } }),
           { status: 200, headers: { "Content-Type": "application/json" } },
         );
       }

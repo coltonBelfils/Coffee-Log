@@ -1,5 +1,5 @@
 import { Link } from "react-router-dom";
-import type { Shop } from "../api/client";
+import type { Roaster, Shop } from "../api/client";
 import {
   formatHoursInterval,
   formatOpenStatus,
@@ -11,6 +11,7 @@ import {
 
 export interface ShopFactsSectionProps {
   shop: Shop;
+  roaster?: Roaster | null;
 }
 
 const OUTLET_LABELS: Record<string, string> = {
@@ -221,7 +222,7 @@ function formatRecordEntries(record: Record<string, unknown> | undefined): Forma
   return { chips, rows };
 }
 
-export function ShopFactsSection({ shop }: ShopFactsSectionProps) {
+export function ShopFactsSection({ shop, roaster }: ShopFactsSectionProps) {
   const openStatus = formatOpenStatus(shop);
   const weeklyHours = groupWeeklyHours(shop.hours);
   const hasAnyHours = (shop.hours?.length ?? 0) > 0;
@@ -318,6 +319,14 @@ export function ShopFactsSection({ shop }: ShopFactsSectionProps) {
                 <span>{shop.brand_group.trim()}</span>
               </div>
             ) : null}
+            {roaster ? (
+              <div className="key-value-row">
+                <span className="key-label">Roaster</span>
+                <Link to={`/roasters/${roaster.id}`} className="detail-external-link">
+                  {roaster.name}
+                </Link>
+              </div>
+            ) : null}
             {addressLines.length > 0 ? (
               <div className="key-value-row detail-kv-row--top">
                 <span className="key-label">Address</span>
@@ -369,6 +378,7 @@ export function ShopFactsSection({ shop }: ShopFactsSectionProps) {
             ) : null}
             {!shop.stay_format &&
             !shop.brand_group?.trim() &&
+            !roaster &&
             addressLines.length === 0 &&
             !websiteUrl &&
             !instagramHandle &&

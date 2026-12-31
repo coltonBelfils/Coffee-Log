@@ -1,8 +1,12 @@
 import { Link, useParams } from "react-router-dom";
 import { ApiProblemError, type ShopReview, type ShopReviewSummary, type User } from "../api/client";
 import { PhotoGallery } from "../components/PhotoGallery";
+import { PrivateNotePanel } from "../components/PrivateNotePanel";
+import { ShopBeansSection } from "../components/ShopBeansSection";
 import { ShopFactsSection } from "../components/ShopFactsSection";
+import { ShopMenuSection } from "../components/ShopMenuSection";
 import { ShopReviewForm } from "../components/ShopReviewForm";
+import { ShopVisitsSection } from "../components/ShopVisitsSection";
 import { Button } from "../components/ui/Button";
 import { Card } from "../components/ui/Card";
 import { Notice } from "../components/ui/Notice";
@@ -18,6 +22,7 @@ import { useAuthStatus } from "../state/auth";
 import {
   formatOpenStatus,
   formatShopLocation,
+  shopKeys,
   STAY_FORMAT_LABELS,
   useShopDetailQuery,
   useShopReviewsQuery,
@@ -285,7 +290,11 @@ export function ShopDetailPage({ currentUser, userCount }: ShopDetailPageProps) 
         </div>
       </header>
 
-      <ShopFactsSection shop={shop} />
+      <ShopFactsSection shop={shop} roaster={detail.roaster} />
+
+      <ShopBeansSection shopId={shop.id} />
+
+      <ShopMenuSection shopId={shop.id} currentUser={currentUser} isMultiUser={isMultiUser} />
 
       <PhotoGallery
         shopId={shop.id}
@@ -293,6 +302,13 @@ export function ShopDetailPage({ currentUser, userCount }: ShopDetailPageProps) 
         photos={detail.photos ?? []}
         currentUser={currentUser}
         isMultiUser={isMultiUser}
+      />
+
+      <PrivateNotePanel
+        targetType="shop"
+        targetId={shop.id}
+        existingNote={detail.my_note}
+        invalidateKeys={[shopKeys.detail(shop.id)]}
       />
 
       <section
@@ -372,6 +388,13 @@ export function ShopDetailPage({ currentUser, userCount }: ShopDetailPageProps) 
           </div>
         ) : null}
       </section>
+
+      <ShopVisitsSection
+        shopId={shop.id}
+        shopTimezone={shop.timezone}
+        currentUser={currentUser}
+        isMultiUser={isMultiUser}
+      />
     </div>
   );
 }

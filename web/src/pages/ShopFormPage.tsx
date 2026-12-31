@@ -23,6 +23,7 @@ import { Button } from "../components/ui/Button";
 import { Card } from "../components/ui/Card";
 import { Notice } from "../components/ui/Notice";
 import { TextField } from "../components/ui/TextField";
+import { useRoastersQuery } from "../state/catalog";
 import {
   LAPTOP_POLICY_LABELS,
   LAPTOP_POLICY_OPTIONS,
@@ -56,6 +57,7 @@ type PriceTier = (typeof PRICE_TIER_OPTIONS)[number];
 interface ShopFormState {
   name: string;
   brand_group: string;
+  roaster_id: string;
   status: ShopStatus;
   stay_format: StayFormat | null;
   address_line1: string;
@@ -219,6 +221,7 @@ function createEmptyForm(): ShopFormState {
   return {
     name: "",
     brand_group: "",
+    roaster_id: "",
     status: "open",
     stay_format: null,
     address_line1: "",
@@ -333,6 +336,7 @@ function extractShopState(shop: Shop): {
     form: {
       name: shop.name ?? "",
       brand_group: shop.brand_group ?? "",
+      roaster_id: shop.roaster_id ?? "",
       status: shop.status ?? "open",
       stay_format: shop.stay_format ?? null,
       address_line1: shop.address_line1 ?? "",
@@ -430,6 +434,7 @@ function buildShopPayloadFields(form: ShopFormState, extra: ExtraPreservedData) 
   return {
     name: form.name.trim(),
     brand_group: trimOrNull(form.brand_group),
+    roaster_id: trimOrNull(form.roaster_id),
     status: form.status,
     stay_format: form.stay_format,
     address_line1: trimOrNull(form.address_line1),
@@ -521,11 +526,13 @@ export function ShopFormPage({ mode }: ShopFormPageProps) {
   const { shopId } = useParams<{ shopId: string }>();
   const tzListId = useId();
   const statusId = useId();
+  const roasterId = useId();
   const outletId = useId();
   const laptopId = useId();
   const offeringsPanelId = useId();
 
   const detailQuery = useShopDetailQuery(mode === "edit" ? shopId : undefined);
+  const roastersQuery = useRoastersQuery({ limit: 100, retry: false });
   const createMutation = useCreateShopMutation();
   const updateMutation = useUpdateShopMutation(shopId ?? "");
   const replaceHoursMutation = useReplaceShopHoursMutation();
@@ -1039,6 +1046,30 @@ export function ShopFormPage({ mode }: ShopFormPageProps) {
                 ))}
               </select>
             </div>
+            {(roastersQuery.data?.items?.length ?? 0) > 0 || form.roaster_id ? (
+              <div className="ui-field">
+                <label className="ui-field__label" htmlFor={roasterId}>
+                  On-site / House roaster (optional)
+                </label>
+                <select
+                  id={roasterId}
+                  className="ui-field__input shop-form-select"
+                  value={form.roaster_id}
+                  onChange={(e) => updateField("roaster_id", e.target.value)}
+                >
+                  <option value="">None</option>
+                  {(roastersQuery.data?.items ?? []).map((roaster) => (
+                    <option key={roaster.id} value={roaster.id}>
+                      {roaster.name}
+                    </option>
+                  ))}
+                  {form.roaster_id &&
+                  !(roastersQuery.data?.items ?? []).some((r) => r.id === form.roaster_id) ? (
+                    <option value={form.roaster_id}>Current roaster ({form.roaster_id})</option>
+                  ) : null}
+                </select>
+              </div>
+            ) : null}
           </div>
 
           <div className="ui-rating" role="group" aria-label="Stay format">

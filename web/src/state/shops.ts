@@ -6,6 +6,7 @@ import {
   type CreateShopRequest,
   type Photo,
   type PhotoCategory,
+  type PhotoTargetType,
   type PlaceCandidate,
   type PlaceDetail,
   type PlaceProvider,
@@ -478,14 +479,18 @@ export interface UploadShopPhotoInput {
   visibility?: Visibility;
 }
 
-export function useUploadPhotoMutation(shopId: string) {
+export function useUploadTargetPhotoMutation(
+  targetType: PhotoTargetType,
+  targetId: string,
+  invalidateKeys: readonly (readonly unknown[])[] = [],
+) {
   const qc = useQueryClient();
   return useMutation<Photo, Error, UploadShopPhotoInput>({
     mutationFn: async ({ file, category, caption, visibility }) => {
       const formData = new FormData();
       formData.append("file", file);
-      formData.append("target_type", "shop");
-      formData.append("target_id", shopId);
+      formData.append("target_type", targetType);
+      formData.append("target_id", targetId);
       formData.append("category", category);
       const trimmedCaption = caption?.trim();
       if (trimmedCaption) {
@@ -512,12 +517,16 @@ export function useUploadPhotoMutation(shopId: string) {
       return parsed as Photo;
     },
     onSuccess: () => {
-      void qc.invalidateQueries({ queryKey: shopKeys.detail(shopId) });
+      for (const key of invalidateKeys) {
+        void qc.invalidateQueries({ queryKey: key });
+      }
     },
   });
 }
 
-export function useDeletePhotoMutation(shopId: string) {
+export function useDeleteTargetPhotoMutation(
+  invalidateKeys: readonly (readonly unknown[])[] = [],
+) {
   const qc = useQueryClient();
   return useMutation<void, Error, { photoId: string }>({
     mutationFn: async ({ photoId }) => {
@@ -530,9 +539,19 @@ export function useDeletePhotoMutation(shopId: string) {
       }
     },
     onSuccess: () => {
-      void qc.invalidateQueries({ queryKey: shopKeys.detail(shopId) });
+      for (const key of invalidateKeys) {
+        void qc.invalidateQueries({ queryKey: key });
+      }
     },
   });
+}
+
+export function useUploadPhotoMutation(shopId: string) {
+  return useUploadTargetPhotoMutation("shop", shopId, [shopKeys.detail(shopId)]);
+}
+
+export function useDeletePhotoMutation(shopId: string) {
+  return useDeleteTargetPhotoMutation([shopKeys.detail(shopId)]);
 }
 
 export function formatMinuteOfDay(minute: number): string {
