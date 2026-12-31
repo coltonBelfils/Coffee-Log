@@ -14,6 +14,7 @@ import (
 	"coffeelog/internal/config"
 	"coffeelog/internal/httpapi"
 	"coffeelog/internal/store/sqlite"
+	"coffeelog/migrations"
 )
 
 func main() {
@@ -46,6 +47,12 @@ func run(ctx context.Context) error {
 			logger.Error("close database failed", "error", closeErr)
 		}
 	}()
+
+	applied, err := sqlite.Migrate(ctx, db, migrations.FS)
+	if err != nil {
+		return fmt.Errorf("apply migrations: %w", err)
+	}
+	logger.Info("database migrations complete", "applied", applied)
 
 	router := httpapi.NewRouter(httpapi.Dependencies{
 		AppName: cfg.AppName,
