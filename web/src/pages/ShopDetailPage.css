@@ -462,14 +462,6 @@ a.catalog-item-row__title:hover,
   padding: var(--space-4);
 }
 
-.detail-summary-val {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-  text-align: right;
-  gap: 2px;
-}
-
 .review-form {
   display: flex;
   flex-direction: column;
@@ -598,6 +590,13 @@ a.catalog-item-row__title:hover,
   align-items: center;
   justify-content: space-between;
   gap: var(--space-2);
+}
+
+.other-review-card__author {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-size: var(--text-sm);
+  font-weight: 600;
 }
 
 .other-review-card__body {

@@ -103,4 +103,66 @@ describe("BeanDetailPage", () => {
     expect(screen.queryByText("Community summary")).not.toBeInTheDocument();
     expect(requestedPaths).not.toContain("/api/v1/beans/b1/reviews");
   });
+
+  it("credits other members' reviews when there is more than one member", async () => {
+    const stamps = { created_at: "2026-02-01T00:00:00Z", updated_at: "2026-02-01T00:00:00Z" };
+    const responses: Record<string, unknown> = {
+      "/api/v1/beans/b1": {
+        bean: {
+          id: "b1",
+          roaster_id: "r1",
+          name: "Worka Sakaro",
+          is_blend: false,
+          is_decaf: false,
+          status: "in_stock",
+          version: 1,
+          ...stamps,
+        },
+        review_summary: { review_count: 1, overall_rating: { low: 0, medium: 0, high: 1 } },
+        my_review: null,
+        my_note: null,
+      },
+      "/api/v1/beans/b1/reviews": {
+        items: [
+          {
+            id: "br1",
+            bean_id: "b1",
+            user_id: "u2",
+            author_display_name: "Sam",
+            visibility: "public",
+            body: "Best at 94C.",
+            version: 1,
+            ...stamps,
+          },
+        ],
+        page: { next_cursor: null },
+      },
+    };
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
+      const path = new URL((input as Request).url).pathname;
+      return new Response(JSON.stringify(responses[path] ?? {}), {
+        status: path in responses ? 200 : 404,
+        headers: { "Content-Type": "application/json" },
+      });
+    });
+
+    render(
+      <QueryClientProvider
+        client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
+      >
+        <MemoryRouter initialEntries={["/beans/b1"]}>
+          <Routes>
+            <Route
+              path="/beans/:beanId"
+              element={<BeanDetailPage currentUser={user} userCount={2} />}
+            />
+          </Routes>
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+
+    expect(await screen.findByText("Best at 94C.")).toBeInTheDocument();
+    expect(screen.getByText("Sam")).toBeInTheDocument();
+    expect(screen.getByText("Good (1 of 1)")).toBeInTheDocument();
+  });
 });

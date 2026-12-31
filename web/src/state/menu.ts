@@ -7,6 +7,7 @@ import {
   type MenuItemDetailResponse,
   type MenuItemListResponse,
   type MenuItemReview,
+  type MenuItemReviewListResponse,
   type UpdateMenuItemRequest,
   type UpsertMenuItemReviewRequest,
 } from "../api/client";
@@ -79,6 +80,8 @@ export function formatPriceCents(
 export const menuKeys = {
   shop: (shopId: string) => ["menu", "shop", shopId] as const,
   detail: (itemId: string) => ["menu", "item", itemId] as const,
+  /** Nested under the item, so anything that refreshes the item refreshes its reviews. */
+  reviews: (itemId: string) => ["menu", "item", itemId, "reviews"] as const,
 };
 
 export function useShopMenuItemsQuery(shopId: string | undefined) {
@@ -109,6 +112,23 @@ export function useMenuItemDetailQuery(itemId: string | undefined, enabled = tru
       if (!response.ok || !data) {
         const problem: unknown = error;
         throw toApiError(problem ?? "Failed to load menu item.", response.status);
+      }
+      return data;
+    },
+  });
+}
+
+export function useMenuItemReviewsQuery(itemId: string, enabled: boolean) {
+  return useQuery<MenuItemReviewListResponse, Error>({
+    queryKey: menuKeys.reviews(itemId),
+    enabled,
+    queryFn: async () => {
+      const { data, error, response } = await apiClient.GET("/menu-items/{itemId}/reviews", {
+        params: { path: { itemId }, query: { limit: 50 } },
+      });
+      if (!response.ok || !data) {
+        const problem: unknown = error;
+        throw toApiError(problem ?? "Failed to load menu item reviews.", response.status);
       }
       return data;
     },

@@ -98,4 +98,41 @@ describe("ShopVisitsSection", () => {
     expect(await screen.findByText("Visit logged.")).toBeInTheDocument();
     expect(await screen.findByText("Noise: Quiet")).toBeInTheDocument();
   });
+
+  it.each([
+    [true, 1],
+    [false, 0],
+  ])("names who made each visit only when multi-user is %s", async (isMultiUser, expected) => {
+    const visit = {
+      shop_id: "shop-1",
+      visited_at: "2026-02-01T15:30:00Z",
+      visibility: "public",
+      created_at: "2026-02-01T15:30:00Z",
+      updated_at: "2026-02-01T15:30:00Z",
+    };
+    vi.spyOn(globalThis, "fetch").mockImplementation(
+      async () =>
+        new Response(
+          JSON.stringify({
+            items: [
+              { ...visit, id: "v1", user_id: "u1", author_display_name: "Owner", what_ordered: "Cortado" },
+              { ...visit, id: "v2", user_id: "u2", author_display_name: "Sam", what_ordered: "Mocha" },
+            ],
+            page: { next_cursor: null },
+          }),
+          { status: 200, headers: { "Content-Type": "application/json" } },
+        ),
+    );
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <MemoryRouter>
+          <ShopVisitsSection shopId="shop-1" currentUser={user} isMultiUser={isMultiUser} />
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+
+    expect(await screen.findByText("Ordered: Mocha")).toBeInTheDocument();
+    expect(screen.queryAllByText("Sam")).toHaveLength(expected);
+    expect(screen.queryAllByText("You")).toHaveLength(expected);
+  });
 });

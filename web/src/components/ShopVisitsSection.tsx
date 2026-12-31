@@ -380,6 +380,11 @@ export function ShopVisitsSection({
                       <span className="catalog-item-row__title">
                         {formatVisitTimestamp(visit.visited_at, shopTimezone)}
                       </span>
+                      {isMultiUser ? (
+                        <span className="detail-muted">
+                          {isOwner ? "You" : visit.author_display_name}
+                        </span>
+                      ) : null}
                       {visit.stay_duration ? (
                         <span className="shop-fact-chip">
                           {STAY_DURATION_LABELS[visit.stay_duration]}

@@ -1,0 +1,52 @@
+.distribution {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.distribution__header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-3);
+  font-size: var(--text-sm);
+}
+
+.distribution__label {
+  color: var(--ink-secondary);
+}
+
+.distribution__headline {
+  text-align: right;
+  font-weight: 600;
+}
+
+.distribution__bar {
+  display: block;
+  border-radius: var(--radius-pill);
+}
+
+/*
+ * One hue in three steps, low to high. Red/amber/green would be indistinguishable side by side
+ * for many readers, and would call a loud room "bad" when it is only loud.
+ */
+.distribution__segment {
+  fill: var(--accent);
+  stroke: var(--surface-subtle);
+  stroke-width: 2px;
+}
+
+.distribution__segment--1 {
+  fill-opacity: 0.5;
+}
+
+.distribution__segment--2 {
+  fill-opacity: 0.75;
+}
+
+@media (forced-colors: active) {
+  .distribution__segment {
+    fill: CanvasText;
+    stroke: Canvas;
+  }
+}

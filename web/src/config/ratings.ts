@@ -143,10 +143,20 @@ export function formatBinaryValue(
   return null;
 }
 
+export interface CoarseModeSummary {
+  total: number;
+  /** The most common answer, or null when the top answers tie. */
+  topLabel: string | null;
+  modeCount: number;
+  /** Ready-made headline: "Good (3 of 4)", or "Mixed" on a tie. */
+  modeLabel: string;
+  breakdown: string;
+}
+
 export function summarizeCoarseMode(
   counts: CoarseCounts | undefined,
   labels: CoarseScaleLabels,
-): { total: number; modeLabel: string; modeCount: number; breakdown: string } | null {
+): CoarseModeSummary | null {
   if (!counts) {
     return null;
   }
@@ -156,25 +166,17 @@ export function summarizeCoarseMode(
     return null;
   }
 
-  const buckets: Array<{ label: string; count: number }> = [
-    { label: labels[0], count: low },
-    { label: labels[1], count: medium },
-    { label: labels[2], count: high },
-  ];
-
-  // Prefer the highest-ranked bucket on ties? Or first mode cleanly.
-  let top = buckets[0]!;
-  for (const bucket of buckets) {
-    if (bucket.count > top.count) {
-      top = bucket;
-    }
-  }
+  const buckets = [low, medium, high];
+  const modeCount = Math.max(...buckets);
+  const isTie = buckets.filter((count) => count === modeCount).length > 1;
+  const topLabel = isTie ? null : labels[buckets.indexOf(modeCount) as 0 | 1 | 2];
 
   const breakdown = `${labels[0]} ${low} · ${labels[1]} ${medium} · ${labels[2]} ${high}`;
   return {
     total,
-    modeLabel: `${top.label} (${top.count} of ${total})`,
-    modeCount: top.count,
+    topLabel,
+    modeCount,
+    modeLabel: topLabel ? `${topLabel} (${modeCount} of ${total})` : "Mixed",
     breakdown,
   };
 }

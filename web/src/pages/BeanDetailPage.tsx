@@ -2,26 +2,24 @@ import { Link, useParams } from "react-router-dom";
 import {
   ApiProblemError,
   type BeanReview,
-  type BeanReviewSummary,
   type BeanStatus,
   type PhotoCategory,
   type User,
 } from "../api/client";
 import { BeanReviewForm } from "../components/BeanReviewForm";
+import { BeanCommunitySummary } from "../components/CommunitySummaryPanel";
 import { PhotoGallery } from "../components/PhotoGallery";
 import { PrivateNotePanel } from "../components/PrivateNotePanel";
+import { ReviewByline } from "../components/ReviewByline";
 import { SaveToListControl } from "../components/SaveToListControl";
 import { Button } from "../components/ui/Button";
 import { Card } from "../components/ui/Card";
 import { Notice } from "../components/ui/Notice";
 import { SkeletonDetail } from "../components/ui/Skeleton";
 import {
-  BEAN_BINARY_SCALES,
   BEAN_COARSE_SCALES,
   formatBinaryValue,
   formatCoarseValue,
-  summarizeBinaryCounts,
-  summarizeCoarseMode,
 } from "../config/ratings";
 import { useAuthStatus } from "../state/auth";
 import {
@@ -73,70 +71,6 @@ function collectBeanReviewChips(review: BeanReview): string[] {
   );
   if (clarity) chips.push(`Clarity: ${clarity}`);
   return chips;
-}
-
-function BeanCommunitySummary({ summary }: { summary: BeanReviewSummary }) {
-  const overall = summarizeCoarseMode(summary.overall_rating, BEAN_COARSE_SCALES.overall_rating.labels);
-  const buy = summarizeBinaryCounts(summary.would_buy_again);
-  const acidity = summarizeCoarseMode(summary.sensory_acidity, BEAN_COARSE_SCALES.sensory_acidity.labels);
-  const sweetness = summarizeCoarseMode(
-    summary.sensory_sweetness,
-    BEAN_COARSE_SCALES.sensory_sweetness.labels,
-  );
-  const body = summarizeCoarseMode(summary.sensory_body, BEAN_COARSE_SCALES.sensory_body.labels);
-  const clarity = summarizeCoarseMode(summary.sensory_clarity, BEAN_COARSE_SCALES.sensory_clarity.labels);
-
-  return (
-    <div className="detail-subsection community-summary">
-      <div className="detail-subsection__header">
-        <h3 className="detail-subsection__title">Community summary</h3>
-        <span className="detail-muted">
-          {summary.review_count === 1 ? "1 review" : `${summary.review_count} reviews`}
-        </span>
-      </div>
-      <div className="key-value-list">
-        {overall ? (
-          <div className="key-value-row">
-            <span className="key-label">{BEAN_COARSE_SCALES.overall_rating.label}</span>
-            <span className="detail-summary-val">
-              <strong>{overall.modeLabel}</strong>
-              <span className="detail-muted">{overall.breakdown}</span>
-            </span>
-          </div>
-        ) : null}
-        {buy ? (
-          <div className="key-value-row">
-            <span className="key-label">{BEAN_BINARY_SCALES.would_buy_again.label}</span>
-            <strong>{buy.text}</strong>
-          </div>
-        ) : null}
-        {acidity ? (
-          <div className="key-value-row">
-            <span className="key-label">{BEAN_COARSE_SCALES.sensory_acidity.label}</span>
-            <strong>{acidity.modeLabel}</strong>
-          </div>
-        ) : null}
-        {sweetness ? (
-          <div className="key-value-row">
-            <span className="key-label">{BEAN_COARSE_SCALES.sensory_sweetness.label}</span>
-            <strong>{sweetness.modeLabel}</strong>
-          </div>
-        ) : null}
-        {body ? (
-          <div className="key-value-row">
-            <span className="key-label">{BEAN_COARSE_SCALES.sensory_body.label}</span>
-            <strong>{body.modeLabel}</strong>
-          </div>
-        ) : null}
-        {clarity ? (
-          <div className="key-value-row">
-            <span className="key-label">{BEAN_COARSE_SCALES.sensory_clarity.label}</span>
-            <strong>{clarity.modeLabel}</strong>
-          </div>
-        ) : null}
-      </div>
-    </div>
-  );
 }
 
 export interface BeanDetailPageProps {
@@ -437,9 +371,10 @@ export function BeanDetailPage({ currentUser, userCount }: BeanDetailPageProps) 
                   const chips = collectBeanReviewChips(review);
                   return (
                     <article key={review.id} className="other-review-card">
-                      <span className="detail-muted">
-                        Updated {new Date(review.updated_at).toLocaleDateString()}
-                      </span>
+                      <ReviewByline
+                        author={review.author_display_name}
+                        updatedAt={review.updated_at}
+                      />
                       {chips.length > 0 ? (
                         <div className="detail-chip-list">
                           {chips.map((c) => (

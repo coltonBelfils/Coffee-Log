@@ -1,7 +1,9 @@
 import { Link, useParams } from "react-router-dom";
-import { ApiProblemError, type ShopReview, type ShopReviewSummary, type User } from "../api/client";
+import { ApiProblemError, type ShopReview, type User } from "../api/client";
+import { CommunitySummaryPanel } from "../components/CommunitySummaryPanel";
 import { PhotoGallery } from "../components/PhotoGallery";
 import { PrivateNotePanel } from "../components/PrivateNotePanel";
+import { ReviewByline } from "../components/ReviewByline";
 import { SaveToListControl } from "../components/SaveToListControl";
 import { ShopBeansSection } from "../components/ShopBeansSection";
 import { ShopFactsSection } from "../components/ShopFactsSection";
@@ -15,10 +17,7 @@ import { SkeletonDetail } from "../components/ui/Skeleton";
 import {
   formatBinaryValue,
   formatCoarseValue,
-  SHOP_BINARY_SCALES,
   SHOP_COARSE_SCALES,
-  summarizeBinaryCounts,
-  summarizeCoarseMode,
 } from "../config/ratings";
 import { useAuthStatus } from "../state/auth";
 import {
@@ -74,121 +73,6 @@ function collectReviewChips(review: ShopReview): string[] {
     chips.push(`Wi-Fi reliability: ${wifi}`);
   }
   return chips;
-}
-
-function CommunitySummary({ summary }: { summary: ShopReviewSummary }) {
-  const overall = summarizeCoarseMode(
-    summary.overall_rating,
-    SHOP_COARSE_SCALES.overall_rating.labels,
-  );
-  const coffee = summarizeCoarseMode(
-    summary.coffee_quality,
-    SHOP_COARSE_SCALES.coffee_quality.labels,
-  );
-  const wouldReturn = summarizeBinaryCounts(summary.would_return);
-  const detour = summarizeBinaryCounts(summary.worth_a_detour);
-
-  const noise = summarizeCoarseMode(summary.noise_level, SHOP_COARSE_SCALES.noise_level.labels);
-  const seatingAvail = summarizeCoarseMode(
-    summary.seating_availability,
-    SHOP_COARSE_SCALES.seating_availability.labels,
-  );
-  const wifi = summarizeCoarseMode(
-    summary.wifi_reliability,
-    SHOP_COARSE_SCALES.wifi_reliability.labels,
-  );
-
-  const hasRatings = Boolean(overall || coffee || wouldReturn || detour);
-  const hasObservations = Boolean(noise || seatingAvail || wifi);
-
-  return (
-    <div className="detail-subsection community-summary">
-      <div className="detail-subsection__header">
-        <h3 className="detail-subsection__title">Community summary &amp; observations</h3>
-        <span className="detail-muted">
-          {summary.review_count === 1 ? "1 review" : `${summary.review_count} reviews`}
-          {" · "}
-          {summary.visit_count === 1 ? "1 visit" : `${summary.visit_count} visits`}
-        </span>
-      </div>
-
-      {hasRatings ? (
-        <div className="key-value-list">
-          {overall ? (
-            <div className="key-value-row">
-              <span className="key-label">{SHOP_COARSE_SCALES.overall_rating.label}</span>
-              <span className="detail-summary-val">
-                <strong>{overall.modeLabel}</strong>
-                <span className="detail-muted">{overall.breakdown}</span>
-              </span>
-            </div>
-          ) : null}
-          {coffee ? (
-            <div className="key-value-row">
-              <span className="key-label">{SHOP_COARSE_SCALES.coffee_quality.label}</span>
-              <span className="detail-summary-val">
-                <strong>{coffee.modeLabel}</strong>
-                <span className="detail-muted">{coffee.breakdown}</span>
-              </span>
-            </div>
-          ) : null}
-          {wouldReturn ? (
-            <div className="key-value-row">
-              <span className="key-label">{SHOP_BINARY_SCALES.would_return.label}</span>
-              <span className="detail-summary-val">
-                <strong>{wouldReturn.text}</strong>
-              </span>
-            </div>
-          ) : null}
-          {detour ? (
-            <div className="key-value-row">
-              <span className="key-label">{SHOP_BINARY_SCALES.worth_a_detour.label}</span>
-              <span className="detail-summary-val">
-                <strong>{detour.text}</strong>
-              </span>
-            </div>
-          ) : null}
-        </div>
-      ) : (
-        <p className="detail-muted">No public ratings recorded yet.</p>
-      )}
-
-      {hasObservations ? (
-        <div className="review-subgroup">
-          <p className="detail-eyebrow">Observed across reviews &amp; visits</p>
-          <div className="key-value-list">
-            {noise ? (
-              <div className="key-value-row">
-                <span className="key-label">{SHOP_COARSE_SCALES.noise_level.label}</span>
-                <span className="detail-summary-val">
-                  <strong>{noise.modeLabel}</strong>
-                  <span className="detail-muted">{noise.breakdown}</span>
-                </span>
-              </div>
-            ) : null}
-            {seatingAvail ? (
-              <div className="key-value-row">
-                <span className="key-label">{SHOP_COARSE_SCALES.seating_availability.label}</span>
-                <span className="detail-summary-val">
-                  <strong>{seatingAvail.modeLabel}</strong>
-                  <span className="detail-muted">{seatingAvail.breakdown}</span>
-                </span>
-              </div>
-            ) : null}
-            {wifi ? (
-              <div className="key-value-row">
-                <span className="key-label">{SHOP_COARSE_SCALES.wifi_reliability.label}</span>
-                <span className="detail-summary-val">
-                  <strong>{wifi.modeLabel}</strong>
-                  <span className="detail-muted">{wifi.breakdown}</span>
-                </span>
-              </div>
-            ) : null}
-          </div>
-        </div>
-      ) : null}
-    </div>
-  );
 }
 
 export function ShopDetailPage({ currentUser, userCount }: ShopDetailPageProps) {
@@ -335,7 +219,7 @@ export function ShopDetailPage({ currentUser, userCount }: ShopDetailPageProps) 
         </header>
 
         {isMultiUser && detail.review_summary ? (
-          <CommunitySummary summary={detail.review_summary} />
+          <CommunitySummaryPanel summary={detail.review_summary} />
         ) : null}
 
         <div className="detail-subsection">
@@ -361,11 +245,10 @@ export function ShopDetailPage({ currentUser, userCount }: ShopDetailPageProps) 
                   const chips = collectReviewChips(review);
                   return (
                     <article key={review.id} className="other-review-card">
-                      <div className="other-review-card__header">
-                        <span className="detail-muted">
-                          Updated {new Date(review.updated_at).toLocaleDateString()}
-                        </span>
-                      </div>
+                      <ReviewByline
+                        author={review.author_display_name}
+                        updatedAt={review.updated_at}
+                      />
                       {chips.length > 0 ? (
                         <div className="detail-chip-list">
                           {chips.map((chip) => (

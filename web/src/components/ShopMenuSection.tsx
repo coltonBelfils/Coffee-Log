@@ -15,7 +15,6 @@ import {
   formatCoarseValue,
   MENU_ITEM_BINARY_SCALES,
   MENU_ITEM_COARSE_SCALES,
-  summarizeBinaryCounts,
   summarizeCoarseMode,
 } from "../config/ratings";
 import { useBeansInfiniteQuery } from "../state/catalog";
@@ -30,12 +29,15 @@ import {
   useDeleteMenuItemMutation,
   useDeleteMenuItemReviewMutation,
   useMenuItemDetailQuery,
+  useMenuItemReviewsQuery,
   useShopMenuItemsQuery,
   useUpdateMenuItemMutation,
   useUpsertMenuItemReviewMutation,
   type MenuAvailability,
 } from "../state/menu";
+import { MenuItemCommunitySummary } from "./CommunitySummaryPanel";
 import { PrivateNotePanel } from "./PrivateNotePanel";
+import { ReviewByline } from "./ReviewByline";
 import { SaveToListControl } from "./SaveToListControl";
 import { BinaryRatingControl } from "./ui/BinaryRatingControl";
 import { Button } from "./ui/Button";
@@ -61,6 +63,24 @@ function parseOptionalPriceCents(raw: string): number | null {
   return Math.round(num * 100);
 }
 
+/** The shared verdict on an item, or null while the only public review is the caller's own. */
+function formatMembersVerdict(
+  summary: MenuItemReviewSummary | undefined,
+  myReview: MenuItemReview | undefined,
+): string | null {
+  const mine = myReview?.visibility === "public" ? 1 : 0;
+  if (!summary || summary.review_count <= mine) {
+    return null;
+  }
+  const rating = summarizeCoarseMode(summary.rating, MENU_ITEM_COARSE_SCALES.rating.labels);
+  if (!rating) {
+    return null;
+  }
+  return rating.topLabel
+    ? `Members: ${rating.topLabel}, ${rating.modeCount} of ${rating.total}`
+    : `Members: mixed, ${rating.total} ratings`;
+}
+
 interface MenuItemDrawerProps {
   shopId: string;
   item: MenuItem;
@@ -69,6 +89,54 @@ interface MenuItemDrawerProps {
   currentUser: User | null | undefined;
   isMultiUser: boolean;
   onItemDeleted: () => void;
+}
+
+interface OtherMenuItemReviewsProps {
+  itemId: string;
+  currentUser: User | null | undefined;
+}
+
+/** Stays out of the way until someone else has reviewed the item. */
+function OtherMenuItemReviews({ itemId, currentUser }: OtherMenuItemReviewsProps) {
+  const headingId = useId();
+  const reviewsQuery = useMenuItemReviewsQuery(itemId, true);
+  const others = reviewsQuery.data?.items.filter((review) => review.user_id !== currentUser?.id);
+
+  if (reviewsQuery.isError) {
+    return (
+      <Notice tone="error">Unable to load other reviews: {reviewsQuery.error.message}</Notice>
+    );
+  }
+  if (!others || others.length === 0) {
+    return null;
+  }
+  return (
+    <section className="stack-sm" aria-labelledby={headingId}>
+      <h4 id={headingId} className="review-subgroup__title">
+        Other reviews
+      </h4>
+      <div className="other-reviews-list">
+        {others.map((review) => {
+          const rating = formatCoarseValue(review.rating, MENU_ITEM_COARSE_SCALES.rating.labels);
+          const again = formatBinaryValue(review.would_order_again);
+          return (
+            <article key={review.id} className="other-review-card">
+              <ReviewByline author={review.author_display_name} updatedAt={review.updated_at} />
+              {rating || again ? (
+                <div className="detail-chip-list">
+                  {rating ? <span className="shop-fact-chip">{rating}</span> : null}
+                  {again ? <span className="shop-fact-chip">Order again: {again}</span> : null}
+                </div>
+              ) : null}
+              {review.body?.trim() ? (
+                <p className="other-review-card__body">{review.body.trim()}</p>
+              ) : null}
+            </article>
+          );
+        })}
+      </div>
+    </section>
+  );
 }
 
 function MenuItemDrawer({
@@ -230,11 +298,6 @@ function MenuItemDrawer({
     );
   }
 
-  const summaryRating = summarizeCoarseMode(
-    effectiveSummary?.rating,
-    MENU_ITEM_COARSE_SCALES.rating.labels,
-  );
-  const summaryAgain = summarizeBinaryCounts(effectiveSummary?.would_order_again);
   const availableBeans = beansQuery.data?.pages.flatMap((p) => p.items) ?? [];
 
   return (
@@ -253,16 +316,7 @@ function MenuItemDrawer({
       />
 
       {isMultiUser && effectiveSummary && effectiveSummary.review_count > 0 ? (
-        <div className="menu-summary-box">
-          <p className="detail-eyebrow">Community summary</p>
-          <p className="detail-muted">
-            {summaryRating ? `${summaryRating.modeLabel} · ` : ""}
-            {summaryAgain ? `${summaryAgain.text} · ` : ""}
-            {effectiveSummary.review_count === 1
-              ? "1 review"
-              : `${effectiveSummary.review_count} reviews`}
-          </p>
-        </div>
+        <MenuItemCommunitySummary summary={effectiveSummary} />
       ) : null}
 
       <form className="menu-review-form" onSubmit={handleSaveReview}>
@@ -364,6 +418,8 @@ function MenuItemDrawer({
           ) : null}
         </div>
       </form>
+
+      {isMultiUser ? <OtherMenuItemReviews itemId={item.id} currentUser={currentUser} /> : null}
 
       {detailQuery.isLoading ? (
         <p className="detail-muted">Loading private note…</p>
@@ -801,6 +857,9 @@ export function ShopMenuSection({ shopId, currentUser, isMultiUser }: ShopMenuSe
               );
               const myAgain = formatBinaryValue(myReview?.would_order_again);
               const isExpanded = expandedItemId === item.id;
+              const membersLabel = isMultiUser
+                ? formatMembersVerdict(reviewSummaries[item.id], myReview)
+                : null;
 
               return (
                 <article key={item.id} className="catalog-item-row">
@@ -821,6 +880,9 @@ export function ShopMenuSection({ shopId, currentUser, isMultiUser }: ShopMenuSe
                           <Link to={`/beans/${item.bean_id}`} className="shop-fact-chip">
                             Bean: {item.bean_name}
                           </Link>
+                        ) : null}
+                        {membersLabel ? (
+                          <span className="shop-pill shop-pill--neutral">{membersLabel}</span>
                         ) : null}
                         {myRating ? (
                           <span className="shop-pill shop-pill--positive">You: {myRating}</span>

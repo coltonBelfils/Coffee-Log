@@ -210,6 +210,7 @@ describe("ShopDetailPage", () => {
 
     expect(await screen.findByText("Great bamboo bar seating.")).toBeInTheDocument();
     expect(screen.getByText("Sunny room")).toBeInTheDocument();
+    expect(screen.getByText("Robin")).toBeInTheDocument();
     // Caller's review text appears only inside the editable textarea, not duplicated in Other reviews.
     expect(screen.queryAllByText("My living verdict.")).toHaveLength(1);
   });
