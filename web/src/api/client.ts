@@ -7,6 +7,7 @@ export type User = components["schemas"]["User"];
 export type AuthStatus = components["schemas"]["AuthStatusResponse"];
 export type Invite = components["schemas"]["Invite"];
 export type InviteCreated = components["schemas"]["InviteCreatedResponse"];
+export type PasskeyCredential = components["schemas"]["PasskeyCredential"];
 
 export class ApiProblemError extends Error {
   readonly status: number;

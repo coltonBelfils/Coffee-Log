@@ -6,7 +6,13 @@ import { Card } from "../components/ui/Card";
 import { Notice } from "../components/ui/Notice";
 import { TextField } from "../components/ui/TextField";
 
-export function BootstrapPage({ appName }: { appName: string }) {
+export function BootstrapPage({
+  appName,
+  onAccountCreated,
+}: {
+  appName: string;
+  onAccountCreated?: () => void;
+}) {
   const [displayName, setDisplayName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -17,7 +23,14 @@ export function BootstrapPage({ appName }: { appName: string }) {
 
   function handleSubmit(e: FormEvent) {
     e.preventDefault();
-    bootstrap.mutate({ email, display_name: displayName, password });
+    bootstrap.mutate(
+      { email, display_name: displayName, password },
+      {
+        onSuccess: () => {
+          onAccountCreated?.();
+        },
+      },
+    );
   }
 
   return (
@@ -65,7 +78,7 @@ export function BootstrapPage({ appName }: { appName: string }) {
               autoComplete="new-password"
               required
               minLength={10}
-              hint="At least 10 characters. Passkeys can be added after sign-in once enabled."
+              hint="At least 10 characters. You can add a passkey right after creating your account."
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               error={fieldErrors.password}

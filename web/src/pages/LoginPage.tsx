@@ -1,19 +1,36 @@
 import { useState, type FormEvent } from "react";
 import { Link } from "react-router-dom";
-import { useLoginMutation } from "../state/auth";
+import { isWebAuthnSupported } from "../api/webauthn";
+import { useLoginMutation, usePasskeyLoginMutation } from "../state/auth";
 import { Button } from "../components/ui/Button";
 import { Card } from "../components/ui/Card";
 import { Notice } from "../components/ui/Notice";
 import { TextField } from "../components/ui/TextField";
 
-export function LoginPage({ appName }: { appName: string }) {
+export function LoginPage({
+  appName,
+  passkeysEnabled = false,
+}: {
+  appName: string;
+  passkeysEnabled?: boolean;
+}) {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const login = useLoginMutation();
+  const passkeyLogin = usePasskeyLoginMutation();
+
+  const canUsePasskey = Boolean(passkeysEnabled) && isWebAuthnSupported();
+  const activeError = passkeyLogin.error ?? login.error;
 
   function handleSubmit(e: FormEvent) {
     e.preventDefault();
+    passkeyLogin.reset();
     login.mutate({ email, password });
+  }
+
+  function handlePasskeyLogin() {
+    login.reset();
+    passkeyLogin.mutate({ email: email.trim() || undefined });
   }
 
   return (
@@ -22,18 +39,22 @@ export function LoginPage({ appName }: { appName: string }) {
         <header className="auth-header">
           <span className="auth-brand">{appName}</span>
           <h1 className="auth-title">Sign in</h1>
-          <p className="auth-subtitle">Enter your email and password to continue.</p>
+          <p className="auth-subtitle">
+            {canUsePasskey
+              ? "Enter your email and password, or use a passkey to continue."
+              : "Enter your email and password to continue."}
+          </p>
         </header>
 
         <Card>
           <form className="auth-form" onSubmit={handleSubmit}>
-            {login.error ? <Notice tone="error">{login.error.message}</Notice> : null}
+            {activeError ? <Notice tone="error">{activeError.message}</Notice> : null}
 
             <TextField
               label="Email"
               name="email"
               type="email"
-              autoComplete="email"
+              autoComplete={canUsePasskey ? "username webauthn" : "email"}
               required
               value={email}
               onChange={(e) => setEmail(e.target.value)}
@@ -49,15 +70,31 @@ export function LoginPage({ appName }: { appName: string }) {
               onChange={(e) => setPassword(e.target.value)}
             />
 
-            <Button type="submit" fullWidth loading={login.isPending}>
+            <Button
+              type="submit"
+              fullWidth
+              loading={login.isPending}
+              disabled={passkeyLogin.isPending}
+            >
               Sign in
             </Button>
           </form>
 
-          <div className="auth-divider">Passkeys</div>
-          <Button type="button" variant="secondary" fullWidth disabled>
-            Passkey sign-in coming soon
-          </Button>
+          {canUsePasskey ? (
+            <>
+              <div className="auth-divider">or</div>
+              <Button
+                type="button"
+                variant="secondary"
+                fullWidth
+                loading={passkeyLogin.isPending}
+                disabled={login.isPending}
+                onClick={handlePasskeyLogin}
+              >
+                Sign in with passkey
+              </Button>
+            </>
+          ) : null}
         </Card>
 
         <p className="auth-footer">

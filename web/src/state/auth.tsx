@@ -1,5 +1,14 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { apiClient, toApiError, type AuthStatus, type Invite, type InviteCreated, type User } from "../api/client";
+import {
+  apiClient,
+  toApiError,
+  type AuthStatus,
+  type Invite,
+  type InviteCreated,
+  type PasskeyCredential,
+  type User,
+} from "../api/client";
+import { createPasskey, getPasskey } from "../api/webauthn";
 import { DEFAULT_APP_NAME } from "../config/brand";
 
 export const authKeys = {
@@ -7,6 +16,7 @@ export const authKeys = {
   status: ["auth", "status"] as const,
   me: ["auth", "me"] as const,
   invites: ["auth", "invites"] as const,
+  passkeys: ["auth", "passkeys"] as const,
 };
 
 export function useAppName(): string {
@@ -118,6 +128,7 @@ export function useLogoutMutation() {
     onSuccess: () => {
       qc.setQueryData(authKeys.me, null);
       qc.removeQueries({ queryKey: authKeys.invites });
+      qc.removeQueries({ queryKey: authKeys.passkeys });
     },
   });
 }
@@ -148,6 +159,113 @@ export function useCreateInviteMutation() {
     },
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: authKeys.invites });
+    },
+  });
+}
+
+export function usePasskeysQuery(enabled: boolean) {
+  return useQuery<PasskeyCredential[]>({
+    queryKey: authKeys.passkeys,
+    enabled,
+    queryFn: async () => {
+      const { data, error, response } = await apiClient.GET("/auth/passkeys");
+      if (error || !data) {
+        throw toApiError(error, response.status);
+      }
+      return data.items;
+    },
+  });
+}
+
+export function useRegisterPasskeyMutation() {
+  const qc = useQueryClient();
+  return useMutation<PasskeyCredential, Error, { nickname?: string }>({
+    mutationFn: async ({ nickname }) => {
+      const begin = await apiClient.POST("/auth/passkeys/register/begin");
+      if (begin.error || !begin.data) {
+        throw toApiError(begin.error, begin.response.status);
+      }
+      const credential = await createPasskey(begin.data.options);
+      const trimmedNickname = nickname?.trim();
+      const finish = await apiClient.POST("/auth/passkeys/register/finish", {
+        body: {
+          challenge_id: begin.data.challenge_id,
+          nickname: trimmedNickname || undefined,
+          credential,
+        },
+      });
+      if (finish.error || !finish.data) {
+        throw toApiError(finish.error, finish.response.status);
+      }
+      return finish.data;
+    },
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: authKeys.passkeys });
+    },
+  });
+}
+
+export function usePasskeyLoginMutation() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ email }: { email?: string }) => {
+      const trimmedEmail = email?.trim();
+      const begin = await apiClient.POST("/auth/passkeys/login/begin", {
+        body: trimmedEmail ? { email: trimmedEmail } : {},
+      });
+      if (!begin.response.ok || !begin.data) {
+        throw toApiError("Unable to start passkey sign-in.", begin.response.status);
+      }
+      const credential = await getPasskey(begin.data.options);
+      const finish = await apiClient.POST("/auth/passkeys/login/finish", {
+        body: {
+          challenge_id: begin.data.challenge_id,
+          credential,
+        },
+      });
+      if (finish.error || !finish.data) {
+        throw toApiError(finish.error, finish.response.status);
+      }
+      return finish.data;
+    },
+    onSuccess: (data) => {
+      qc.setQueryData(authKeys.me, data.user);
+    },
+  });
+}
+
+export function useRenamePasskeyMutation() {
+  const qc = useQueryClient();
+  return useMutation<PasskeyCredential, Error, { credentialId: string; nickname: string }>({
+    mutationFn: async ({ credentialId, nickname }) => {
+      const { data, error, response } = await apiClient.PATCH("/auth/passkeys/{credentialId}", {
+        params: { path: { credentialId } },
+        body: { nickname: nickname.trim() },
+      });
+      if (error || !data) {
+        throw toApiError(error, response.status);
+      }
+      return data;
+    },
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: authKeys.passkeys });
+    },
+  });
+}
+
+export function useDeletePasskeyMutation() {
+  const qc = useQueryClient();
+  return useMutation<void, Error, { credentialId: string }>({
+    mutationFn: async ({ credentialId }) => {
+      const { error, response } = await apiClient.DELETE("/auth/passkeys/{credentialId}", {
+        params: { path: { credentialId } },
+      });
+      if (!response.ok || error) {
+        throw toApiError(error, response.status);
+      }
+    },
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: authKeys.passkeys });
     },
   });
 }
