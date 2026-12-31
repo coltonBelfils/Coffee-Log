@@ -1,4 +1,4 @@
-.PHONY: test vet build run lint-openapi typegen clean
+.PHONY: test vet build build-backend run lint-openapi typegen web-install web-build web-test web-lint web-typecheck check clean
 
 APP_NAME := coffeelog
 BIN_PATH := bin/$(APP_NAME)
@@ -87,13 +87,20 @@ print(f"lint-openapi OK: {path} ({len(refs)} refs verified, mode={'pyyaml' if ya
 endef
 export OPENAPI_LINT_SCRIPT
 
+# Exclude web/node_modules from Go package scans (npm packages may ship Go files).
+GO_PKGS := ./cmd/... ./internal/... ./migrations/... ./web
+
 test:
-	go test $(TEST_FLAGS) ./...
+	go test $(TEST_FLAGS) $(GO_PKGS)
 
 vet:
-	go vet ./...
+	go vet $(GO_PKGS)
 
-build:
+build: web-build
+	mkdir -p bin
+	go build -tags embedweb -o $(BIN_PATH) ./cmd/server
+
+build-backend:
 	mkdir -p bin
 	go build -o $(BIN_PATH) ./cmd/server
 
@@ -104,11 +111,24 @@ lint-openapi:
 	@python3 -c "$$OPENAPI_LINT_SCRIPT"
 
 typegen:
-	@if [ ! -d web ]; then \
-		echo "web/ not scaffolded yet; typegen will be wired in COFFEE-8" >&2; \
-		exit 1; \
-	fi
-	cd web && npx openapi-typescript ../api/openapi.yaml -o src/api/schema.d.ts
+	npm --prefix web run typegen
+
+web-install:
+	npm --prefix web install
+
+web-build:
+	npm --prefix web run build
+
+web-test:
+	npm --prefix web run test
+
+web-lint:
+	npm --prefix web run lint
+
+web-typecheck:
+	npm --prefix web run typecheck
+
+check: lint-openapi vet test web-typecheck web-lint web-test web-build
 
 clean:
-	rm -rf bin coverage.out
+	rm -rf bin coverage.out web/dist

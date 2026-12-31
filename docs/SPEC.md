@@ -180,6 +180,9 @@ All sub-ratings are optional (progressive disclosure). After real-world usage, o
 - **Dual auth transport (web + future native):**
   - Web/PWA: `HttpOnly`, `SameSite=Lax`, `Secure` (in production) session cookies backed by a `sessions` table.
   - Native clients: `Authorization: Bearer <access_token>` plus rotating `refresh_tokens` stored hashed in SQLite.
+- **Passkeys (WebAuthn/FIDO2) alongside email/password** *(planned right after Phase 0 in `COFFEE-16`)*:
+  - Supports both discoverable ("Sign in with Passkey") and email-hinted WebAuthn authentication alongside email/password sign-in.
+  - Multiple device credentials per user (`webauthn_credentials`, `webauthn_challenges`), RP ID/origin configuration, cookie or native token issuance on sign-in, and protection against removing a user's last usable sign-in factor.
 - **Visibility rules:**
   - `user_notes`: always strictly owner-only.
   - Reviews, visits, lists, and photos: `visibility = 'private'` visible only to owner; `visibility = 'public'` visible to authenticated users on the instance (and included in aggregates when `user_count > 1`).

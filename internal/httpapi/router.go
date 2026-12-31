@@ -1,6 +1,7 @@
 package httpapi
 
 import (
+	"io/fs"
 	"log/slog"
 	"net/http"
 	"runtime/debug"
@@ -18,6 +19,7 @@ type Dependencies struct {
 	Auth         *auth.Service
 	Photos       store.PhotoStore
 	Blobs        media.BlobStore
+	WebAssets    fs.FS
 	CookieSecure bool
 	Logger       *slog.Logger
 }
@@ -71,14 +73,18 @@ func NewRouter(deps Dependencies) http.Handler {
 		mux.HandleFunc("DELETE /api/v1/photos/{photoId}", s.requireAuth(s.handleDeletePhoto))
 	}
 
-	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
-		WriteProblem(w, Problem{
-			Type:   "https://coffeelog.local/problems/not-found",
-			Title:  "Not Found",
-			Status: http.StatusNotFound,
-			Detail: "route not found",
+	if deps.WebAssets != nil {
+		mux.Handle("/", NewSPAHandler(deps.WebAssets))
+	} else {
+		mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
+			WriteProblem(w, Problem{
+				Type:   "https://coffeelog.local/problems/not-found",
+				Title:  "Not Found",
+				Status: http.StatusNotFound,
+				Detail: "route not found",
+			})
 		})
-	})
+	}
 
 	return recoverMiddleware(logger, loggingMiddleware(logger, mux))
 }

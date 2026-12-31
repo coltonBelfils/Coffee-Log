@@ -1,0 +1,124 @@
+import { useEffect } from "react";
+import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
+import { AppShell } from "./components/AppShell";
+import { Notice } from "./components/ui/Notice";
+import { AccountPage } from "./pages/AccountPage";
+import { BootstrapPage } from "./pages/BootstrapPage";
+import { LoginPage } from "./pages/LoginPage";
+import { PlaceholderPage } from "./pages/PlaceholderPage";
+import { RegisterPage } from "./pages/RegisterPage";
+import { useAppName, useAuthStatus, useCurrentUser } from "./state/auth";
+
+export function AppRoutes() {
+  const appName = useAppName();
+  const statusQuery = useAuthStatus();
+  const needsBootstrap = statusQuery.data?.needs_bootstrap ?? false;
+  const userQuery = useCurrentUser(statusQuery.isSuccess && !needsBootstrap);
+
+  useEffect(() => {
+    document.title = appName;
+  }, [appName]);
+
+  if (statusQuery.isLoading) {
+    return <div className="loading-screen">Loading…</div>;
+  }
+
+  if (statusQuery.isError) {
+    return (
+      <div className="auth-layout">
+        <div className="auth-panel">
+          <Notice tone="error">
+            Unable to connect to the server: {statusQuery.error.message}
+          </Notice>
+        </div>
+      </div>
+    );
+  }
+
+  if (needsBootstrap) {
+    return (
+      <Routes>
+        <Route path="*" element={<BootstrapPage appName={appName} />} />
+      </Routes>
+    );
+  }
+
+  if (userQuery.isLoading) {
+    return <div className="loading-screen">Loading…</div>;
+  }
+
+  if (userQuery.isError) {
+    return (
+      <div className="auth-layout">
+        <div className="auth-panel">
+          <Notice tone="error">
+            Unable to verify your session: {userQuery.error.message}
+          </Notice>
+        </div>
+      </div>
+    );
+  }
+
+  const user = userQuery.data;
+  if (!user) {
+    return (
+      <Routes>
+        <Route path="/login" element={<LoginPage appName={appName} />} />
+        <Route path="/register" element={<RegisterPage appName={appName} />} />
+        <Route path="*" element={<Navigate to="/login" replace />} />
+      </Routes>
+    );
+  }
+
+  return (
+    <Routes>
+      <Route element={<AppShell appName={appName} />}>
+        <Route
+          path="/"
+          element={
+            <PlaceholderPage
+              title="Explore"
+              subtitle="Coffee shops, hours, facts, reviews, and map."
+              cardTitle="Phase 1 coming up"
+              description="Shop cataloging, structured hours, interactive MapLibre search, Google Places import, and binary/3-level shop reviews arrive in Phase 1."
+            />
+          }
+        />
+        <Route
+          path="/beans"
+          element={
+            <PlaceholderPage
+              title="Beans"
+              subtitle="Roasters, specific roasts, tasting notes, and brew logs."
+              cardTitle="Phase 2 coming up"
+              description="Roaster records, origin/process filtering, bean reviews, menu item ratings, visit logs, and private personal notes arrive in Phase 2."
+            />
+          }
+        />
+        <Route
+          path="/lists"
+          element={
+            <PlaceholderPage
+              title="Lists"
+              subtitle="Personal collections and saved shops."
+              cardTitle="Phase 4 coming up"
+              description="Custom lists, offline PWA caching, and multi-user observation summaries arrive in Phase 4."
+            />
+          }
+        />
+        <Route path="/account" element={<AccountPage user={user} />} />
+        <Route path="/login" element={<Navigate to="/" replace />} />
+        <Route path="/register" element={<Navigate to="/" replace />} />
+        <Route path="*" element={<Navigate to="/" replace />} />
+      </Route>
+    </Routes>
+  );
+}
+
+export function App() {
+  return (
+    <BrowserRouter>
+      <AppRoutes />
+    </BrowserRouter>
+  );
+}

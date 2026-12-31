@@ -18,6 +18,7 @@ import (
 	"coffeelog/internal/media"
 	"coffeelog/internal/store/sqlite"
 	"coffeelog/migrations"
+	webassets "coffeelog/web"
 )
 
 func main() {
@@ -79,12 +80,18 @@ func run(ctx context.Context) error {
 		return fmt.Errorf("init blob store: %w", err)
 	}
 
+	webFS, err := webassets.DistFS()
+	if err != nil {
+		return fmt.Errorf("load embedded web assets: %w", err)
+	}
+
 	router := httpapi.NewRouter(httpapi.Dependencies{
 		AppName:      cfg.AppName,
 		DB:           db,
 		Auth:         authSvc,
 		Photos:       sqlite.NewPhotoStore(db),
 		Blobs:        blobs,
+		WebAssets:    webFS,
 		CookieSecure: cfg.CookieSecure,
 		Logger:       logger,
 	})
