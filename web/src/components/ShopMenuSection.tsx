@@ -38,6 +38,7 @@ import {
 import { MenuItemCommunitySummary } from "./CommunitySummaryPanel";
 import { PrivateNotePanel } from "./PrivateNotePanel";
 import { ReviewByline } from "./ReviewByline";
+import { RevisionHistoryPanel } from "./RevisionHistoryPanel";
 import { SaveToListControl } from "./SaveToListControl";
 import { BinaryRatingControl } from "./ui/BinaryRatingControl";
 import { Button } from "./ui/Button";
@@ -586,6 +587,13 @@ function MenuItemDrawer({
           </form>
         ) : null}
       </div>
+
+      <RevisionHistoryPanel
+        entityType="menu_item"
+        entityId={item.id}
+        currentVersion={item.version}
+        isMultiUser={isMultiUser}
+      />
     </div>
   );
 }

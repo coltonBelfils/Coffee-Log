@@ -3,6 +3,7 @@ import { Link, useParams } from "react-router-dom";
 import { ApiProblemError, type PhotoCategory, type User } from "../api/client";
 import { PhotoGallery } from "../components/PhotoGallery";
 import { PrivateNotePanel } from "../components/PrivateNotePanel";
+import { RevisionHistoryPanel } from "../components/RevisionHistoryPanel";
 import { SaveToListControl } from "../components/SaveToListControl";
 import { Button } from "../components/ui/Button";
 import { Card } from "../components/ui/Card";
@@ -176,6 +177,13 @@ export function RoasterDetailPage({ currentUser, userCount = 1 }: RoasterDetailP
             <p className="detail-muted">No additional roaster details recorded yet.</p>
           ) : null}
         </div>
+
+        <RevisionHistoryPanel
+          entityType="roaster"
+          entityId={roaster.id}
+          currentVersion={roaster.version}
+          isMultiUser={userCount > 1}
+        />
       </section>
 
       <section className="detail-section detail-section--catalog" aria-labelledby="roaster-beans-h">

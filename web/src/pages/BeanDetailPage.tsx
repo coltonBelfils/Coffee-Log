@@ -11,6 +11,7 @@ import { BeanCommunitySummary } from "../components/CommunitySummaryPanel";
 import { PhotoGallery } from "../components/PhotoGallery";
 import { PrivateNotePanel } from "../components/PrivateNotePanel";
 import { ReviewByline } from "../components/ReviewByline";
+import { RevisionHistoryPanel } from "../components/RevisionHistoryPanel";
 import { SaveToListControl } from "../components/SaveToListControl";
 import { Button } from "../components/ui/Button";
 import { Card } from "../components/ui/Card";
@@ -312,6 +313,13 @@ export function BeanDetailPage({ currentUser, userCount }: BeanDetailPageProps) 
             </div>
           </div>
         ) : null}
+
+        <RevisionHistoryPanel
+          entityType="bean"
+          entityId={bean.id}
+          currentVersion={bean.version}
+          isMultiUser={isMultiUser}
+        />
       </section>
 
       <PhotoGallery

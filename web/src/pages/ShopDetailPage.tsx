@@ -184,7 +184,7 @@ export function ShopDetailPage({ currentUser, userCount }: ShopDetailPageProps) 
         </div>
       </header>
 
-      <ShopFactsSection shop={shop} roaster={detail.roaster} />
+      <ShopFactsSection shop={shop} roaster={detail.roaster} isMultiUser={isMultiUser} />
 
       <ShopBeansSection shopId={shop.id} />
 

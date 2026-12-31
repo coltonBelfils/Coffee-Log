@@ -8,10 +8,12 @@ import {
   STAY_FORMAT_DESCRIPTIONS,
   STAY_FORMAT_LABELS,
 } from "../state/shops";
+import { RevisionHistoryPanel } from "./RevisionHistoryPanel";
 
 export interface ShopFactsSectionProps {
   shop: Shop;
   roaster?: Roaster | null;
+  isMultiUser?: boolean;
 }
 
 const OUTLET_LABELS: Record<string, string> = {
@@ -222,7 +224,7 @@ function formatRecordEntries(record: Record<string, unknown> | undefined): Forma
   return { chips, rows };
 }
 
-export function ShopFactsSection({ shop, roaster }: ShopFactsSectionProps) {
+export function ShopFactsSection({ shop, roaster, isMultiUser = false }: ShopFactsSectionProps) {
   const openStatus = formatOpenStatus(shop);
   const weeklyHours = groupWeeklyHours(shop.hours);
   const hasAnyHours = (shop.hours?.length ?? 0) > 0;
@@ -460,6 +462,13 @@ export function ShopFactsSection({ shop, roaster }: ShopFactsSectionProps) {
           No amenities or offerings recorded yet.
         </p>
       )}
+
+      <RevisionHistoryPanel
+        entityType="shop"
+        entityId={shop.id}
+        currentVersion={shop.version}
+        isMultiUser={isMultiUser}
+      />
     </section>
   );
 }

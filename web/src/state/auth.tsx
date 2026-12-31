@@ -163,6 +163,24 @@ export function useCreateInviteMutation() {
   });
 }
 
+export function useRevokeInviteMutation() {
+  const qc = useQueryClient();
+  return useMutation<void, Error, string>({
+    mutationFn: async (inviteId) => {
+      const { error, response } = await apiClient.DELETE("/auth/invites/{inviteId}", {
+        params: { path: { inviteId } },
+      });
+      if (!response.ok || error) {
+        const problem: unknown = error;
+        throw toApiError(problem ?? "Failed to revoke invite.", response.status);
+      }
+    },
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: authKeys.invites });
+    },
+  });
+}
+
 export function usePasskeysQuery(enabled: boolean) {
   return useQuery<PasskeyCredential[]>({
     queryKey: authKeys.passkeys,

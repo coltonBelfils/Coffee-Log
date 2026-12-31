@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from "react";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { ApiProblemError } from "../api/client";
 import { useRegisterMutation } from "../state/auth";
 import { BrandMark } from "../components/ui/BrandMark";
@@ -15,7 +15,9 @@ export function RegisterPage({
   appName: string;
   onAccountCreated?: () => void;
 }) {
-  const [inviteCode, setInviteCode] = useState("");
+  const [searchParams] = useSearchParams();
+  const linkCode = searchParams.get("invite")?.trim() ?? "";
+  const [inviteCode, setInviteCode] = useState(linkCode);
   const [displayName, setDisplayName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -65,6 +67,9 @@ export function RegisterPage({
               autoComplete="off"
               required
               value={inviteCode}
+              hint={
+                linkCode && inviteCode === linkCode ? "Filled in from your invite link." : undefined
+              }
               onChange={(e) => setInviteCode(e.target.value)}
               error={fieldErrors.invite_code}
             />

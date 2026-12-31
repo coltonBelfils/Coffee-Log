@@ -1,0 +1,110 @@
+/* Edit history of a catalog entry, collapsed by default at the end of its facts */
+
+.revision-history {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--border);
+}
+
+/* Lines the ghost button's text up with the section's left edge. */
+.revision-history > .ui-button {
+  align-self: flex-start;
+  margin-left: calc(-1 * var(--space-4));
+}
+
+.revision-list {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.revision-entry {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-4) 0;
+  border-top: 1px solid var(--border);
+}
+
+.revision-entry:first-child {
+  padding-top: 0;
+  border-top: 0;
+}
+
+.revision-entry__title {
+  overflow-wrap: anywhere;
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+
+.revision-changes {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: 0;
+  font-size: var(--text-sm);
+}
+
+.revision-change dt {
+  color: var(--ink-secondary);
+}
+
+.revision-change dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.revision-change__from {
+  color: var(--ink-secondary);
+}
+
+.revision-raw summary {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--control-height);
+  font-size: var(--text-xs);
+  font-weight: 600;
+  color: var(--ink-secondary);
+  cursor: pointer;
+}
+
+/* Same open and closed marks as "More ratings" in the community summary. */
+.revision-history > .ui-button::before,
+.revision-raw summary::before {
+  content: "+";
+}
+
+.revision-raw summary::before {
+  width: var(--space-4);
+}
+
+.revision-history > .ui-button[aria-expanded="true"]::before,
+.revision-raw[open] summary::before {
+  content: "−";
+}
+
+.revision-raw summary:hover {
+  color: var(--ink);
+}
+
+.revision-raw pre {
+  max-height: 320px;
+  margin: 0;
+  padding: var(--space-3);
+  overflow: auto;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background-color: var(--surface-subtle);
+}
+
+@media (min-width: 720px) {
+  .revision-change {
+    display: grid;
+    grid-template-columns: 180px minmax(0, 1fr);
+    gap: var(--space-3);
+  }
+}
