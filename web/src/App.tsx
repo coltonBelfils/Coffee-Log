@@ -1,6 +1,8 @@
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
+import { isWebAuthnSupported } from "./api/webauthn";
 import { AppShell } from "./components/AppShell";
+import { PasskeyEnrollmentPrompt } from "./components/PasskeyManager";
 import { Notice } from "./components/ui/Notice";
 import { AccountPage } from "./pages/AccountPage";
 import { BootstrapPage } from "./pages/BootstrapPage";
@@ -13,7 +15,15 @@ export function AppRoutes() {
   const appName = useAppName();
   const statusQuery = useAuthStatus();
   const needsBootstrap = statusQuery.data?.needs_bootstrap ?? false;
+  const passkeysEnabled = statusQuery.data?.passkeys_enabled ?? false;
   const userQuery = useCurrentUser(statusQuery.isSuccess && !needsBootstrap);
+  const [showPasskeyPrompt, setShowPasskeyPrompt] = useState(false);
+
+  function handleAccountCreated() {
+    if (passkeysEnabled && isWebAuthnSupported()) {
+      setShowPasskeyPrompt(true);
+    }
+  }
 
   useEffect(() => {
     document.title = appName;
@@ -38,7 +48,10 @@ export function AppRoutes() {
   if (needsBootstrap) {
     return (
       <Routes>
-        <Route path="*" element={<BootstrapPage appName={appName} />} />
+        <Route
+          path="*"
+          element={<BootstrapPage appName={appName} onAccountCreated={handleAccountCreated} />}
+        />
       </Routes>
     );
   }
@@ -63,10 +76,25 @@ export function AppRoutes() {
   if (!user) {
     return (
       <Routes>
-        <Route path="/login" element={<LoginPage appName={appName} />} />
-        <Route path="/register" element={<RegisterPage appName={appName} />} />
+        <Route
+          path="/login"
+          element={<LoginPage appName={appName} passkeysEnabled={passkeysEnabled} />}
+        />
+        <Route
+          path="/register"
+          element={<RegisterPage appName={appName} onAccountCreated={handleAccountCreated} />}
+        />
         <Route path="*" element={<Navigate to="/login" replace />} />
       </Routes>
+    );
+  }
+
+  if (showPasskeyPrompt && passkeysEnabled && isWebAuthnSupported()) {
+    return (
+      <PasskeyEnrollmentPrompt
+        appName={appName}
+        onDone={() => setShowPasskeyPrompt(false)}
+      />
     );
   }
 
@@ -106,7 +134,10 @@ export function AppRoutes() {
             />
           }
         />
-        <Route path="/account" element={<AccountPage user={user} />} />
+        <Route
+          path="/account"
+          element={<AccountPage user={user} passkeysEnabled={passkeysEnabled} />}
+        />
         <Route path="/login" element={<Navigate to="/" replace />} />
         <Route path="/register" element={<Navigate to="/" replace />} />
         <Route path="*" element={<Navigate to="/" replace />} />

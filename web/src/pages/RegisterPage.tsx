@@ -7,7 +7,13 @@ import { Card } from "../components/ui/Card";
 import { Notice } from "../components/ui/Notice";
 import { TextField } from "../components/ui/TextField";
 
-export function RegisterPage({ appName }: { appName: string }) {
+export function RegisterPage({
+  appName,
+  onAccountCreated,
+}: {
+  appName: string;
+  onAccountCreated?: () => void;
+}) {
   const [inviteCode, setInviteCode] = useState("");
   const [displayName, setDisplayName] = useState("");
   const [email, setEmail] = useState("");
@@ -19,12 +25,19 @@ export function RegisterPage({ appName }: { appName: string }) {
 
   function handleSubmit(e: FormEvent) {
     e.preventDefault();
-    register.mutate({
-      invite_code: inviteCode,
-      display_name: displayName,
-      email,
-      password,
-    });
+    register.mutate(
+      {
+        invite_code: inviteCode,
+        display_name: displayName,
+        email,
+        password,
+      },
+      {
+        onSuccess: () => {
+          onAccountCreated?.();
+        },
+      },
+    );
   }
 
   return (

@@ -55,9 +55,10 @@ type Options struct {
 
 // Status reports instance bootstrap state.
 type Status struct {
-	NeedsBootstrap bool `json:"needs_bootstrap"`
-	InviteOnly     bool `json:"invite_only"`
-	UserCount      int  `json:"user_count"`
+	NeedsBootstrap  bool `json:"needs_bootstrap"`
+	InviteOnly      bool `json:"invite_only"`
+	UserCount       int  `json:"user_count"`
+	PasskeysEnabled bool `json:"passkeys_enabled"`
 }
 
 // TokenPair contains a signed Bearer access token and rotating opaque refresh token.
@@ -83,7 +84,13 @@ type Service struct {
 	sessionTTL      time.Duration
 	accessTokenTTL  time.Duration
 	refreshTokenTTL time.Duration
+	passkeysEnabled bool
 	now             func() time.Time
+}
+
+// SetPasskeysEnabled toggles whether Status reports WebAuthn passkeys as available.
+func (s *Service) SetPasskeysEnabled(enabled bool) {
+	s.passkeysEnabled = enabled
 }
 
 // NewService constructs an auth Service.
@@ -140,9 +147,10 @@ func (s *Service) Status(ctx context.Context) (*Status, error) {
 		return nil, err
 	}
 	return &Status{
-		NeedsBootstrap: count == 0,
-		InviteOnly:     true,
-		UserCount:      count,
+		NeedsBootstrap:  count == 0,
+		InviteOnly:      true,
+		UserCount:       count,
+		PasskeysEnabled: s.passkeysEnabled,
 	}, nil
 }
 
@@ -203,6 +211,11 @@ func (s *Service) Login(ctx context.Context, email, password, userAgent string, 
 		return nil, ErrInvalidCredentials
 	}
 
+	return s.IssueSessionForUser(ctx, user, userAgent, issueTokens)
+}
+
+// IssueSessionForUser creates a web session (and optional native token pair) for an already-authenticated user.
+func (s *Service) IssueSessionForUser(ctx context.Context, user *store.User, userAgent string, issueTokens bool) (*AuthResult, error) {
 	now := s.now().UTC()
 	sessToken, err := s.newSession(ctx, user.ID, userAgent, now)
 	if err != nil {
