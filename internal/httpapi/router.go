@@ -9,6 +9,7 @@ import (
 
 	"coffeelog/internal/auth"
 	"coffeelog/internal/media"
+	"coffeelog/internal/service"
 	"coffeelog/internal/store"
 )
 
@@ -17,6 +18,7 @@ type Dependencies struct {
 	AppName      string
 	DB           Pinger
 	Auth         *auth.Service
+	Shops        *service.ShopService
 	Photos       store.PhotoStore
 	Blobs        media.BlobStore
 	WebAssets    fs.FS
@@ -29,6 +31,7 @@ type Server struct {
 	appName      string
 	db           Pinger
 	auth         *auth.Service
+	shops        *service.ShopService
 	photos       store.PhotoStore
 	blobs        media.BlobStore
 	cookieSecure bool
@@ -45,6 +48,7 @@ func NewRouter(deps Dependencies) http.Handler {
 		appName:      deps.AppName,
 		db:           deps.DB,
 		auth:         deps.Auth,
+		shops:        deps.Shops,
 		photos:       deps.Photos,
 		blobs:        deps.Blobs,
 		cookieSecure: deps.CookieSecure,
@@ -64,6 +68,15 @@ func NewRouter(deps Dependencies) http.Handler {
 		mux.HandleFunc("GET /api/v1/auth/me", s.requireAuth(s.handleMe))
 		mux.HandleFunc("GET /api/v1/auth/invites", s.requireAdmin(s.handleListInvites))
 		mux.HandleFunc("POST /api/v1/auth/invites", s.requireAdmin(s.handleCreateInvite))
+	}
+
+	if s.shops != nil {
+		mux.HandleFunc("GET /api/v1/shops", s.requireAuth(s.handleListShops))
+		mux.HandleFunc("POST /api/v1/shops", s.requireAuth(s.handleCreateShop))
+		mux.HandleFunc("GET /api/v1/shops/{shopId}", s.requireAuth(s.handleGetShopDetail))
+		mux.HandleFunc("PATCH /api/v1/shops/{shopId}", s.requireAuth(s.handleUpdateShop))
+		mux.HandleFunc("PUT /api/v1/shops/{shopId}/hours", s.requireAuth(s.handleReplaceShopHours))
+		mux.HandleFunc("GET /api/v1/shops/{shopId}/revisions", s.requireAuth(s.handleListShopRevisions))
 	}
 
 	if s.photos != nil && s.blobs != nil {

@@ -16,6 +16,7 @@ import (
 	"coffeelog/internal/config"
 	"coffeelog/internal/httpapi"
 	"coffeelog/internal/media"
+	"coffeelog/internal/service"
 	"coffeelog/internal/store/sqlite"
 	"coffeelog/migrations"
 	webassets "coffeelog/web"
@@ -89,6 +90,7 @@ func run(ctx context.Context) error {
 		AppName:      cfg.AppName,
 		DB:           db,
 		Auth:         authSvc,
+		Shops:        service.NewShopService(sqlite.NewShopStore(db), nil),
 		Photos:       sqlite.NewPhotoStore(db),
 		Blobs:        blobs,
 		WebAssets:    webFS,
