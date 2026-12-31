@@ -6,6 +6,7 @@ import { PrivateNotePanel } from "../components/PrivateNotePanel";
 import { Button } from "../components/ui/Button";
 import { Card } from "../components/ui/Card";
 import { Notice } from "../components/ui/Notice";
+import { SkeletonDetail } from "../components/ui/Skeleton";
 import {
   BEAN_STATUS_LABELS,
   PROCESSING_METHOD_LABELS,
@@ -59,7 +60,8 @@ export function RoasterDetailPage({ currentUser, userCount = 1 }: RoasterDetailP
         <Link to="/roasters" className="detail-back-link">
           ← Roasters
         </Link>
-        <div className="detail-loading">Loading roaster…</div>
+        <p className="detail-loading sr-only">Loading roaster…</p>
+        <SkeletonDetail />
       </div>
     );
   }

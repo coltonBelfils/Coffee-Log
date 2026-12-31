@@ -5,6 +5,7 @@ import { Button } from "../components/ui/Button";
 import { Card } from "../components/ui/Card";
 import { CoarseRatingControl, type CoarseValue } from "../components/ui/CoarseRatingControl";
 import { Notice } from "../components/ui/Notice";
+import { SkeletonList } from "../components/ui/Skeleton";
 import { TextField } from "../components/ui/TextField";
 import { formatCoarseValue, SHOP_COARSE_SCALES } from "../config/ratings";
 import { useAuthStatus } from "../state/auth";
@@ -131,7 +132,10 @@ export function VisitsDiaryPage() {
       ) : null}
 
       {diaryQuery.isLoading ? (
-        <p className="page-subtitle">Loading visits…</p>
+        <div className="stack-md">
+          <p className="page-subtitle sr-only">Loading visits…</p>
+          <SkeletonList count={3} />
+        </div>
       ) : visits.length === 0 ? (
         <Card
           title="No visits logged yet"

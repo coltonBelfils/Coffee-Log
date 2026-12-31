@@ -6,6 +6,7 @@ import { ShopMap } from "../components/ShopMap";
 import { Button } from "../components/ui/Button";
 import { Card } from "../components/ui/Card";
 import { Notice } from "../components/ui/Notice";
+import { SkeletonList } from "../components/ui/Skeleton";
 import {
   isStayFormat,
   STAY_FORMAT_LABELS,
@@ -293,8 +294,9 @@ export function ExplorePage() {
       <div className={`explore-split explore-split--${mobileView}`}>
         <div className="explore-list-pane" aria-label="Shop results">
           {shopsQuery.isLoading ? (
-            <div className="explore-empty">
-              <p className="page-subtitle">Loading coffee shops…</p>
+            <div className="stack-md">
+              <p className="page-subtitle sr-only">Loading coffee shops…</p>
+              <SkeletonList count={3} />
             </div>
           ) : shops.length === 0 ? (
             hasActiveFilters ? (

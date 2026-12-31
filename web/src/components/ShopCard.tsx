@@ -1,3 +1,4 @@
+import type { KeyboardEvent } from "react";
 import { Link } from "react-router-dom";
 import type { Shop, ShopReviewSummary } from "../api/client";
 import { formatOpenStatus, formatShopLocation, STAY_FORMAT_LABELS } from "../state/shops";
@@ -83,11 +84,23 @@ export function ShopCard({ shop, selected = false, reviewSummary, onSelect }: Sh
     onSelect?.(shop);
   }
 
+  function handleCardKeyDown(e: KeyboardEvent<HTMLElement>) {
+    if (!onSelect || e.target !== e.currentTarget) {
+      return;
+    }
+    if (e.key === "Enter" || e.key === " ") {
+      e.preventDefault();
+      onSelect(shop);
+    }
+  }
+
   return (
     <article
       className={`shop-card${selected ? " shop-card--selected" : ""}`}
       aria-current={selected ? "true" : undefined}
+      tabIndex={onSelect ? 0 : undefined}
       onClick={onSelect ? handleCardClick : undefined}
+      onKeyDown={onSelect ? handleCardKeyDown : undefined}
     >
       <div className="shop-card__header">
         <div className="shop-card__title-group">

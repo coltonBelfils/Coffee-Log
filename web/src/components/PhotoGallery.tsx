@@ -54,6 +54,8 @@ export function PhotoGallery({
   const categorySelectId = useId();
   const headingId = useId();
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const closeButtonRef = useRef<HTMLButtonElement | null>(null);
+  const lastTriggerRef = useRef<HTMLButtonElement | null>(null);
 
   const uploadMutation = useUploadTargetPhotoMutation(
     targetType,
@@ -101,25 +103,60 @@ export function PhotoGallery({
     }
   }, [activeCategory, categoryCounts]);
 
-  useEffect(() => {
-    if (!lightboxPhoto) {
-      return;
-    }
-    function handleKeyDown(e: KeyboardEvent) {
-      if (e.key === "Escape") {
-        setLightboxPhoto(null);
-      }
-    }
-    window.addEventListener("keydown", handleKeyDown);
-    return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [lightboxPhoto]);
-
   const filteredPhotos = useMemo(() => {
     if (activeCategory === "all") {
       return photos;
     }
     return photos.filter((photo) => photo.category === activeCategory);
   }, [photos, activeCategory]);
+
+  const lightboxIndex = useMemo(() => {
+    if (!lightboxPhoto) {
+      return -1;
+    }
+    return filteredPhotos.findIndex((p) => p.id === lightboxPhoto.id);
+  }, [filteredPhotos, lightboxPhoto]);
+
+  function openLightbox(photo: Photo, trigger: HTMLButtonElement) {
+    lastTriggerRef.current = trigger;
+    setLightboxPhoto(photo);
+  }
+
+  function closeLightbox() {
+    setLightboxPhoto(null);
+    const trigger = lastTriggerRef.current;
+    lastTriggerRef.current = null;
+    if (trigger) {
+      window.setTimeout(() => trigger.focus(), 0);
+    }
+  }
+
+  function stepLightbox(delta: -1 | 1) {
+    if (filteredPhotos.length < 2 || lightboxIndex < 0) {
+      return;
+    }
+    const nextIndex = (lightboxIndex + delta + filteredPhotos.length) % filteredPhotos.length;
+    setLightboxPhoto(filteredPhotos[nextIndex] ?? null);
+  }
+
+  useEffect(() => {
+    if (!lightboxPhoto) {
+      return;
+    }
+    closeButtonRef.current?.focus();
+    function handleKeyDown(e: KeyboardEvent) {
+      if (e.key === "Escape") {
+        closeLightbox();
+      } else if (e.key === "ArrowLeft") {
+        stepLightbox(-1);
+      } else if (e.key === "ArrowRight") {
+        stepLightbox(1);
+      }
+    }
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [lightboxPhoto, lightboxIndex, filteredPhotos]);
 
   function canDeletePhoto(photo: Photo): boolean {
     if (!currentUser) {
@@ -348,7 +385,7 @@ export function PhotoGallery({
                     type="button"
                     className="photo-card__thumb-button"
                     aria-label={`View ${altText}`}
-                    onClick={() => setLightboxPhoto(photo)}
+                    onClick={(e) => openLightbox(photo, e.currentTarget)}
                   >
                     <img
                       src={photo.thumb_url}
@@ -414,7 +451,7 @@ export function PhotoGallery({
           role="dialog"
           aria-modal="true"
           aria-label="Photo preview"
-          onClick={() => setLightboxPhoto(null)}
+          onClick={closeLightbox}
         >
           <div className="photo-lightbox__dialog" onClick={(e) => e.stopPropagation()}>
             <div className="photo-lightbox__header">
@@ -425,10 +462,31 @@ export function PhotoGallery({
                 {lightboxPhoto.visibility === "private" ? (
                   <span className="shop-pill shop-pill--neutral">Private</span>
                 ) : null}
+                {filteredPhotos.length > 1 && lightboxIndex >= 0 ? (
+                  <span className="photo-lightbox__counter">
+                    {lightboxIndex + 1} / {filteredPhotos.length}
+                  </span>
+                ) : null}
               </div>
-              <Button variant="secondary" onClick={() => setLightboxPhoto(null)}>
-                Close
-              </Button>
+              <div className="photo-lightbox__nav">
+                {filteredPhotos.length > 1 ? (
+                  <>
+                    <Button variant="ghost" onClick={() => stepLightbox(-1)}>
+                      Previous
+                    </Button>
+                    <Button variant="ghost" onClick={() => stepLightbox(1)}>
+                      Next
+                    </Button>
+                  </>
+                ) : null}
+                <Button
+                  ref={closeButtonRef}
+                  variant="secondary"
+                  onClick={closeLightbox}
+                >
+                  Close
+                </Button>
+              </div>
             </div>
             <img
               src={lightboxPhoto.url}

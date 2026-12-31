@@ -4,6 +4,7 @@ import type { BeanStatus, ProcessingMethod, RoastLevel, RoastStyle } from "../ap
 import { Button } from "../components/ui/Button";
 import { Card } from "../components/ui/Card";
 import { Notice } from "../components/ui/Notice";
+import { SkeletonList } from "../components/ui/Skeleton";
 import {
   BEAN_STATUS_LABELS,
   BEAN_STATUS_OPTIONS,
@@ -52,6 +53,8 @@ export function BeansLibraryPage() {
   const originId = useId();
   const tastingNoteId = useId();
   const roasterSelectId = useId();
+  const advancedFiltersId = useId();
+  const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
 
   const paramQ = searchParams.get("q") ?? "";
   const paramOrigin = searchParams.get("origin_country") ?? "";
@@ -167,17 +170,18 @@ export function BeansLibraryPage() {
     ],
   );
 
-  const hasActiveFilters = Boolean(
-    filters.q ||
-      filters.origin_country ||
-      filters.tasting_note ||
-      filters.roaster_id ||
-      filters.roast_level ||
-      filters.roast_style ||
-      filters.processing_method ||
-      filters.status ||
-      filters.is_decaf,
-  );
+  const advancedFilterCount = [
+    filters.origin_country,
+    filters.tasting_note,
+    filters.roaster_id,
+    filters.roast_level,
+    filters.roast_style,
+    filters.processing_method,
+    filters.status,
+    filters.is_decaf ? "true" : undefined,
+  ].filter(Boolean).length;
+
+  const hasActiveFilters = Boolean(filters.q) || advancedFilterCount > 0;
 
   const roastersQuery = useRoastersQuery({ limit: 100, retry: false });
   const beansQuery = useBeansInfiniteQuery(filters);
@@ -215,7 +219,7 @@ export function BeansLibraryPage() {
       <header className="catalog-header">
         <div className="page-header">
           <h1 className="page-title">Beans Library</h1>
-          <p className="page-subtitle">
+          <p className="page-subtitle tabular-nums">
             {countLabel}
             {hasActiveFilters ? " matching filters" : " · specific roasts, origins, and processing"}
           </p>
@@ -236,7 +240,7 @@ export function BeansLibraryPage() {
       </header>
 
       <section className="catalog-filters" aria-label="Bean filters">
-        <div className="catalog-search-grid">
+        <div className="catalog-filters__primary">
           <div className="ui-field">
             <label htmlFor={searchId} className="sr-only">
               Search beans
@@ -250,6 +254,23 @@ export function BeansLibraryPage() {
               onChange={(e) => setQInput(e.target.value)}
             />
           </div>
+          <Button
+            type="button"
+            variant={mobileFiltersOpen || advancedFilterCount > 0 ? "secondary" : "ghost"}
+            className="catalog-filters__toggle"
+            aria-expanded={mobileFiltersOpen}
+            aria-controls={advancedFiltersId}
+            onClick={() => setMobileFiltersOpen((open) => !open)}
+          >
+            {advancedFilterCount > 0 ? `Filters (${advancedFilterCount})` : "Filters"}
+          </Button>
+        </div>
+
+        <div
+          id={advancedFiltersId}
+          className={`catalog-filters__advanced${mobileFiltersOpen ? " catalog-filters__advanced--open" : ""}`}
+        >
+        <div className="catalog-search-grid">
           <div className="ui-field">
             <label htmlFor={originId} className="sr-only">
               Origin country
@@ -388,6 +409,7 @@ export function BeansLibraryPage() {
             </button>
           ))}
         </div>
+        </div>
       </section>
 
       {beansQuery.isError ? (
@@ -395,7 +417,10 @@ export function BeansLibraryPage() {
       ) : null}
 
       {beansQuery.isLoading ? (
-        <p className="page-subtitle">Loading beans…</p>
+        <div className="stack-md">
+          <p className="page-subtitle sr-only">Loading beans…</p>
+          <SkeletonList count={4} />
+        </div>
       ) : beans.length === 0 ? (
         hasActiveFilters ? (
           <Card

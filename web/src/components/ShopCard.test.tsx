@@ -70,6 +70,18 @@ describe("ShopCard", () => {
 
     fireEvent.click(card);
     expect(onSelect).toHaveBeenCalledWith(sampleShop);
+
+    onSelect.mockClear();
+    fireEvent.keyDown(card, { key: "Enter" });
+    expect(onSelect).toHaveBeenCalledWith(sampleShop);
+
+    onSelect.mockClear();
+    fireEvent.keyDown(card, { key: " " });
+    expect(onSelect).toHaveBeenCalledWith(sampleShop);
+
+    onSelect.mockClear();
+    fireEvent.keyDown(screen.getByRole("link", { name: "Sey Coffee" }), { key: "Enter" });
+    expect(onSelect).not.toHaveBeenCalled();
   });
 
   it("shows No ratings yet when review summary is absent", () => {

@@ -243,7 +243,18 @@ export function PrivateNotePanel({
     return (
       <div className="private-note-compact" role="region" aria-labelledby={headingId}>
         <div className="private-note-compact__header">
-          <p className="detail-eyebrow">Layer 3 · Strictly private</p>
+          <p className="detail-eyebrow detail-eyebrow--private">
+            <svg width="11" height="11" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+              <rect x="3" y="7" width="10" height="7" rx="1.5" stroke="currentColor" strokeWidth="1.6" />
+              <path
+                d="M5.2 7V5a2.8 2.8 0 0 1 5.6 0v2"
+                stroke="currentColor"
+                strokeWidth="1.6"
+                strokeLinecap="round"
+              />
+            </svg>
+            <span>Personal · Only visible to you</span>
+          </p>
           <h4 id={headingId} className="private-note-compact__title">
             My Private Note
           </h4>
@@ -263,7 +274,18 @@ export function PrivateNotePanel({
     >
       <header className="detail-section__header">
         <div>
-          <p className="detail-eyebrow">Layer 3 · Strictly private</p>
+          <p className="detail-eyebrow detail-eyebrow--private">
+            <svg width="11" height="11" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+              <rect x="3" y="7" width="10" height="7" rx="1.5" stroke="currentColor" strokeWidth="1.6" />
+              <path
+                d="M5.2 7V5a2.8 2.8 0 0 1 5.6 0v2"
+                stroke="currentColor"
+                strokeWidth="1.6"
+                strokeLinecap="round"
+              />
+            </svg>
+            <span>Personal · Only visible to you</span>
+          </p>
           <h2 id={headingId} className="detail-section__title">
             My Private Note
           </h2>

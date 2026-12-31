@@ -76,9 +76,15 @@ describe("BeansLibraryPage", () => {
     expect(screen.getByText("Bergamot · Peach")).toBeInTheDocument();
     expect(screen.getByText("Origin: Ethiopia · Gedeb")).toBeInTheDocument();
 
+    const filtersToggle = screen.getByRole("button", { name: "Filters" });
+    expect(filtersToggle).toHaveAttribute("aria-expanded", "false");
+    fireEvent.click(filtersToggle);
+    expect(filtersToggle).toHaveAttribute("aria-expanded", "true");
+
     fireEvent.click(screen.getByRole("button", { name: "Light" }));
     fireEvent.click(screen.getByRole("button", { name: "Washed" }));
     fireEvent.click(screen.getByRole("button", { name: "Decaf only" }));
+    expect(screen.getByRole("button", { name: "Filters (3)" })).toBeInTheDocument();
 
     await waitFor(() =>
       expect(

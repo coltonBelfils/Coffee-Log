@@ -13,6 +13,7 @@ import { PrivateNotePanel } from "../components/PrivateNotePanel";
 import { Button } from "../components/ui/Button";
 import { Card } from "../components/ui/Card";
 import { Notice } from "../components/ui/Notice";
+import { SkeletonDetail } from "../components/ui/Skeleton";
 import {
   BEAN_BINARY_SCALES,
   BEAN_COARSE_SCALES,
@@ -157,7 +158,8 @@ export function BeanDetailPage({ currentUser, userCount }: BeanDetailPageProps) 
         <Link to="/beans" className="detail-back-link">
           ← Beans Library
         </Link>
-        <div className="detail-loading">Loading bean…</div>
+        <p className="detail-loading sr-only">Loading bean…</p>
+        <SkeletonDetail />
       </div>
     );
   }

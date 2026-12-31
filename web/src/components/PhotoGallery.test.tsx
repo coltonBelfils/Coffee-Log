@@ -81,7 +81,7 @@ afterEach(() => {
 });
 
 describe("PhotoGallery", () => {
-  it("filters photos by category and opens/closes lightbox with Escape", () => {
+  it("filters photos by category and opens/closes lightbox with Escape", async () => {
     renderGallery({});
 
     expect(screen.getByText("Storefront awning")).toBeInTheDocument();
@@ -92,14 +92,25 @@ describe("PhotoGallery", () => {
     expect(screen.getByText("Cortado art")).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: "All (2)" }));
-    fireEvent.click(screen.getByRole("button", { name: "View Storefront awning" }));
+    const firstTrigger = screen.getByRole("button", { name: "View Storefront awning" });
+    firstTrigger.focus();
+    fireEvent.click(firstTrigger);
 
     const dialog = screen.getByRole("dialog", { name: "Photo preview" });
     expect(dialog).toBeInTheDocument();
+    expect(screen.getByText("1 / 2")).toBeInTheDocument();
     expect(screen.getByText(/1600 × 1200/)).toBeInTheDocument();
+
+    fireEvent.keyDown(window, { key: "ArrowRight" });
+    expect(screen.getByText("2 / 2")).toBeInTheDocument();
+    expect(screen.getByText(/800 × 800/)).toBeInTheDocument();
+
+    fireEvent.keyDown(window, { key: "ArrowLeft" });
+    expect(screen.getByText("1 / 2")).toBeInTheDocument();
 
     fireEvent.keyDown(window, { key: "Escape" });
     expect(screen.queryByRole("dialog", { name: "Photo preview" })).not.toBeInTheDocument();
+    await waitFor(() => expect(firstTrigger).toHaveFocus());
   });
 
   it("uploads a categorized photo via FormData and surfaces 422 problem errors", async () => {

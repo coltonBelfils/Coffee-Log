@@ -10,6 +10,7 @@ import { ShopVisitsSection } from "../components/ShopVisitsSection";
 import { Button } from "../components/ui/Button";
 import { Card } from "../components/ui/Card";
 import { Notice } from "../components/ui/Notice";
+import { SkeletonDetail } from "../components/ui/Skeleton";
 import {
   formatBinaryValue,
   formatCoarseValue,
@@ -204,7 +205,8 @@ export function ShopDetailPage({ currentUser, userCount }: ShopDetailPageProps) 
         <Link to="/" className="detail-back-link">
           ← Explore
         </Link>
-        <div className="detail-loading">Loading shop…</div>
+        <p className="detail-loading sr-only">Loading shop…</p>
+        <SkeletonDetail />
       </div>
     );
   }
