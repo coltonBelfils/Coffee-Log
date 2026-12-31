@@ -5,6 +5,8 @@ import { AppShell } from "./components/AppShell";
 import { PasskeyEnrollmentPrompt } from "./components/PasskeyManager";
 import { Notice } from "./components/ui/Notice";
 import { AccountPage } from "./pages/AccountPage";
+import { BeanDetailPage } from "./pages/BeanDetailPage";
+import { BeanFormPage } from "./pages/BeanFormPage";
 import { BeansLibraryPage } from "./pages/BeansLibraryPage";
 import { BootstrapPage } from "./pages/BootstrapPage";
 import { ExplorePage } from "./pages/ExplorePage";
@@ -16,6 +18,7 @@ import { RoasterFormPage } from "./pages/RoasterFormPage";
 import { RoastersPage } from "./pages/RoastersPage";
 import { ShopDetailPage } from "./pages/ShopDetailPage";
 import { ShopFormPage } from "./pages/ShopFormPage";
+import { VisitsDiaryPage } from "./pages/VisitsDiaryPage";
 import { useAppName, useAuthStatus, useCurrentUser } from "./state/auth";
 
 export function AppRoutes() {
@@ -121,39 +124,17 @@ export function AppRoutes() {
         />
         <Route path="/shops/:shopId/edit" element={<ShopFormPage mode="edit" />} />
         <Route path="/beans" element={<BeansLibraryPage />} />
-        <Route
-          path="/beans/new"
-          element={
-            <PlaceholderPage
-              title="Add bean"
-              subtitle="Bean creation form arrives in the next step."
-              cardTitle="Bean form"
-              description="Create and edit specific roasts with origins and tasting notes."
-            />
-          }
-        />
+        <Route path="/beans/new" element={<BeanFormPage mode="create" />} />
         <Route
           path="/beans/:beanId"
           element={
-            <PlaceholderPage
-              title="Bean detail"
-              subtitle="Bean details, reviews, and brew logs arrive in the next step."
-              cardTitle="Bean detail"
-              description="Origins, bag tasting notes, reviews, brew recipes, and private notes."
+            <BeanDetailPage
+              currentUser={user}
+              userCount={statusQuery.data?.user_count ?? 1}
             />
           }
         />
-        <Route
-          path="/beans/:beanId/edit"
-          element={
-            <PlaceholderPage
-              title="Edit bean"
-              subtitle="Bean editing arrives in the next step."
-              cardTitle="Edit bean"
-              description="Update canonical bean specs and origins."
-            />
-          }
-        />
+        <Route path="/beans/:beanId/edit" element={<BeanFormPage mode="edit" />} />
         <Route path="/roasters" element={<RoastersPage />} />
         <Route path="/roasters/new" element={<RoasterFormPage mode="create" />} />
         <Route
@@ -166,6 +147,7 @@ export function AppRoutes() {
           }
         />
         <Route path="/roasters/:roasterId/edit" element={<RoasterFormPage mode="edit" />} />
+        <Route path="/visits" element={<VisitsDiaryPage />} />
         <Route
           path="/lists"
           element={
