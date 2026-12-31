@@ -6,6 +6,7 @@ import { PasskeyEnrollmentPrompt } from "./components/PasskeyManager";
 import { Notice } from "./components/ui/Notice";
 import { AccountPage } from "./pages/AccountPage";
 import { BootstrapPage } from "./pages/BootstrapPage";
+import { ExplorePage } from "./pages/ExplorePage";
 import { LoginPage } from "./pages/LoginPage";
 import { PlaceholderPage } from "./pages/PlaceholderPage";
 import { RegisterPage } from "./pages/RegisterPage";
@@ -101,14 +102,26 @@ export function AppRoutes() {
   return (
     <Routes>
       <Route element={<AppShell appName={appName} />}>
+        <Route path="/" element={<ExplorePage />} />
         <Route
-          path="/"
+          path="/shops/new"
           element={
             <PlaceholderPage
-              title="Explore"
-              subtitle="Coffee shops, hours, facts, reviews, and map."
-              cardTitle="Phase 1 coming up"
-              description="Shop cataloging, structured hours, interactive MapLibre search, Google Places import, and binary/3-level shop reviews arrive in Phase 1."
+              title="Add shop"
+              subtitle="Import from Nominatim or Google Places, or enter shop facts manually."
+              cardTitle="Coming up next"
+              description="The add/edit shop form with place lookup and structured hours editor lands in COFFEE-26."
+            />
+          }
+        />
+        <Route
+          path="/shops/:shopId"
+          element={
+            <PlaceholderPage
+              title="Shop details"
+              subtitle="Canonical facts, reviews, observations, and categorized photos."
+              cardTitle="Coming up next"
+              description="The full Shop Detail page with separated Facts, Reviews, and Photos lands in COFFEE-25."
             />
           }
         />

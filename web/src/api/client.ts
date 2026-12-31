@@ -8,6 +8,11 @@ export type AuthStatus = components["schemas"]["AuthStatusResponse"];
 export type Invite = components["schemas"]["Invite"];
 export type InviteCreated = components["schemas"]["InviteCreatedResponse"];
 export type PasskeyCredential = components["schemas"]["PasskeyCredential"];
+export type Shop = components["schemas"]["Shop"];
+export type ShopFacts = components["schemas"]["ShopFacts"];
+export type ShopListResponse = components["schemas"]["ShopListResponse"];
+export type ShopReviewSummary = components["schemas"]["ShopReviewSummary"];
+export type StayFormat = NonNullable<components["schemas"]["StayFormat"]>;
 
 export class ApiProblemError extends Error {
   readonly status: number;

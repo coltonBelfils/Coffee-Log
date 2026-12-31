@@ -134,6 +134,12 @@ describe("Auth routing", () => {
           { status: 200, headers: { "Content-Type": "application/json" } },
         );
       }
+      if (url.includes("/api/v1/shops")) {
+        return new Response(
+          JSON.stringify({ items: [], page: { next_cursor: null } }),
+          { status: 200, headers: { "Content-Type": "application/json" } },
+        );
+      }
       return new Response(JSON.stringify({ type: "about:blank", title: "Not Found", status: 404 }), {
         status: 404,
         headers: { "Content-Type": "application/problem+json" },
@@ -180,6 +186,10 @@ describe("Auth routing", () => {
             created_at: "2026-01-01T00:00:00Z",
           },
         },
+      },
+      "/api/v1/shops?limit=25": {
+        status: 200,
+        body: { items: [], page: { next_cursor: null } },
       },
     });
 
