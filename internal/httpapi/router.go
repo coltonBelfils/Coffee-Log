@@ -24,6 +24,8 @@ type Dependencies struct {
 	Catalog      *service.CatalogService
 	Menu         store.MenuStore
 	Reviews      store.ReviewStore
+	Visits       store.VisitStore
+	Notes        store.NoteStore
 	Search       store.SearchStore
 	Places       *places.Registry
 	Photos       store.PhotoStore
@@ -43,6 +45,8 @@ type Server struct {
 	catalog      *service.CatalogService
 	menu         store.MenuStore
 	reviews      store.ReviewStore
+	visits       store.VisitStore
+	notes        store.NoteStore
 	search       store.SearchStore
 	places       *places.Registry
 	photos       store.PhotoStore
@@ -66,6 +70,8 @@ func NewRouter(deps Dependencies) http.Handler {
 		catalog:      deps.Catalog,
 		menu:         deps.Menu,
 		reviews:      deps.Reviews,
+		visits:       deps.Visits,
+		notes:        deps.Notes,
 		search:       deps.Search,
 		places:       deps.Places,
 		photos:       deps.Photos,
@@ -148,6 +154,20 @@ func NewRouter(deps Dependencies) http.Handler {
 		mux.HandleFunc("GET /api/v1/menu-items/{itemId}/reviews/me", s.requireAuth(s.handleGetMyMenuItemReview))
 		mux.HandleFunc("PUT /api/v1/menu-items/{itemId}/reviews/me", s.requireAuth(s.handleUpsertMyMenuItemReview))
 		mux.HandleFunc("DELETE /api/v1/menu-items/{itemId}/reviews/me", s.requireAuth(s.handleDeleteMyMenuItemReview))
+	}
+
+	if s.visits != nil {
+		mux.HandleFunc("GET /api/v1/visits", s.requireAuth(s.handleListMyVisits))
+		mux.HandleFunc("GET /api/v1/shops/{shopId}/visits", s.requireAuth(s.handleListShopVisits))
+		mux.HandleFunc("POST /api/v1/shops/{shopId}/visits", s.requireAuth(s.handleCreateVisit))
+		mux.HandleFunc("PATCH /api/v1/visits/{visitId}", s.requireAuth(s.handleUpdateVisit))
+		mux.HandleFunc("DELETE /api/v1/visits/{visitId}", s.requireAuth(s.handleDeleteVisit))
+	}
+
+	if s.notes != nil {
+		mux.HandleFunc("GET /api/v1/notes/{targetType}/{targetId}", s.requireAuth(s.handleGetMyNote))
+		mux.HandleFunc("PUT /api/v1/notes/{targetType}/{targetId}", s.requireAuth(s.handleUpsertMyNote))
+		mux.HandleFunc("DELETE /api/v1/notes/{targetType}/{targetId}", s.requireAuth(s.handleDeleteMyNote))
 	}
 
 	if s.search != nil {

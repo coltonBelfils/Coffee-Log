@@ -244,7 +244,7 @@ func (s *Server) handleGetShopDetail(w http.ResponseWriter, r *http.Request) {
 		Roaster:       roaster,
 		ReviewSummary: reviewSummary,
 		MyReview:      myReview,
-		MyNote:        nil,
+		MyNote:        s.loadMyNote(r.Context(), user.ID, store.NoteTargetShop, shop.ID),
 		Photos:        photos,
 	})
 }

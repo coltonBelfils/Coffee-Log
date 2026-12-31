@@ -162,7 +162,7 @@ func (s *Server) handleGetRoasterDetail(w http.ResponseWriter, r *http.Request) 
 	photos := s.listVisiblePhotos(r.Context(), "roaster", roaster.ID, user.ID)
 	WriteJSON(w, http.StatusOK, roasterDetailResponse{
 		Roaster: roaster,
-		MyNote:  nil,
+		MyNote:  s.loadMyNote(r.Context(), user.ID, store.NoteTargetRoaster, roaster.ID),
 		Photos:  photos,
 	})
 }
@@ -341,7 +341,7 @@ func (s *Server) handleGetBeanDetail(w http.ResponseWriter, r *http.Request) {
 		Roaster:       roaster,
 		ReviewSummary: reviewSummary,
 		MyReview:      myReview,
-		MyNote:        nil,
+		MyNote:        s.loadMyNote(r.Context(), user.ID, store.NoteTargetBean, bean.ID),
 		Photos:        photos,
 		Shops:         shops,
 	})

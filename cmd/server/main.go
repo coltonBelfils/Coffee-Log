@@ -132,6 +132,8 @@ func run(ctx context.Context) error {
 		Catalog:      service.NewCatalogService(sqlite.NewCatalogStore(db), nil),
 		Menu:         sqlite.NewMenuStore(db),
 		Reviews:      sqlite.NewReviewStore(db),
+		Visits:       sqlite.NewVisitStore(db),
+		Notes:        sqlite.NewNoteStore(db),
 		Search:       sqlite.NewSearchStore(db),
 		Places:       placeRegistry,
 		Photos:       sqlite.NewPhotoStore(db),

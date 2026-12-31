@@ -215,7 +215,7 @@ func (s *Server) handleGetMenuItem(w http.ResponseWriter, r *http.Request) {
 		MenuItem:      item,
 		ReviewSummary: reviewSummary,
 		MyReview:      myReview,
-		MyNote:        nil,
+		MyNote:        s.loadMyNote(r.Context(), user.ID, store.NoteTargetMenuItem, item.ID),
 		Photos:        s.listVisiblePhotos(r.Context(), "menu_item", item.ID, user.ID),
 	})
 }
