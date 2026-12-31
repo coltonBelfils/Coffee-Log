@@ -161,7 +161,9 @@ export function AppRoutes() {
         />
         <Route
           path="/account"
-          element={<AccountPage user={user} passkeysEnabled={passkeysEnabled} />}
+          element={
+            <AccountPage user={user} appName={appName} passkeysEnabled={passkeysEnabled} />
+          }
         />
         <Route path="/login" element={<Navigate to="/" replace />} />
         <Route path="/register" element={<Navigate to="/" replace />} />

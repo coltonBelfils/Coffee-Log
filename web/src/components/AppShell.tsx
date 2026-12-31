@@ -1,4 +1,5 @@
 import { NavLink, Outlet, useLocation } from "react-router-dom";
+import { BrandMark } from "./ui/BrandMark";
 
 const NAV_ITEMS = [
   { to: "/", label: "Explore", end: true },
@@ -24,7 +25,8 @@ export function AppShell({ appName }: { appName: string }) {
       <header className="shell-topbar">
         <div className="shell-topbar-inner">
           <NavLink to="/" className="shell-brand">
-            {appName}
+            <BrandMark className="shell-brand-mark" />
+            <span>{appName}</span>
           </NavLink>
           <nav className="shell-nav" aria-label="Primary">
             {NAV_ITEMS.map((item) => {

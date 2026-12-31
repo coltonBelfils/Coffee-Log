@@ -210,14 +210,15 @@ All sub-ratings are optional (progressive disclosure). After real-world usage, o
 
 ## 7. UI/UX Direction & Token Architecture
 
-The visual identity is intentionally **undecided for now** — Phase 3 is dedicated to exploring mockups and selecting a cohesive design language and final name.
+Both the visual identity (**Swiss Paper**, tentative) and name (**Coffee Log**, tentative) are isolated so future collaborative design iterations and renames stay low-friction. See [ADR-0004](adr/0004-visual-design-and-brand.md).
 
-Baseline principles for Phases 0–2:
+Design principles:
+- **Swiss Paper baseline (tentative):** Warm stone-paper neutral surfaces (`#f6f4ef` light / `#141311` dark), crisp cards, subtle hairline dividers, a single restrained terracotta-roast accent (`#8a4b2a` light / `#d69069` dark), and `tabular-nums` for aligned metadata.
 - **Apple-HIG-inspired craft without Apple-specific chrome:** Prioritize clarity, clear typographic hierarchy, generous whitespace, predictable navigation, ≥44px touch targets on mobile, strong contrast, and keyboard/screen-reader accessibility.
-- **Avoid generic AI-styled aesthetics:** No loud gradients, decorative glow effects, gratuitous emoji labels, cluttered bento-card soup, or unnecessary icons. Use calm neutral surfaces, crisp hairline dividers, and a single restrained accent color in both Light and Dark modes.
-- **Clear visual separation of the 3 data layers:** On every detail page, visually distinguish **Facts** (structured spec/info rows), **My Private Note** (explicitly labeled owner-only area), and **Reviews & Visit Observations** (opinions and time-of-day observations).
+- **Avoid generic AI-styled aesthetics:** No loud gradients, decorative glow effects, gratuitous emoji labels, cluttered bento-card soup, or unnecessary icons.
+- **Clear visual separation of the 3 data layers:** On every detail page, visually distinguish **Facts** (structured spec/info rows), **My Private Note** (recessed owner-only area labeled with a lock icon and plain privacy copy), and **Reviews & Visit Observations** (opinions and time-of-day observations).
 - **Progressive disclosure:** Keep quick logging effortless (shop name + overall rating or binary verdict + optional visit note), with detailed sub-ratings, catalog specs, and brew recipes neatly collapsible.
-- **Style isolation for Phase 3 redesign:** Centralize all colors, spacing, radii, typography, elevation, and motion tokens in `web/src/styles/tokens.css` and wrap core controls in `web/src/components/ui/`. Feature views consume tokens and UI primitives rather than hard-coded styles.
+- **Style & brand isolation:** Centralize all colors, spacing, radii, typography, overlays, elevation, and motion tokens in `web/src/styles/tokens.css`; wrap core controls in `web/src/components/ui/`; centralize brand strings and theme colors in `internal/config/config.go` and `web/src/config/brand.ts` (plus the geometric `BrandMark` SVG component and `web/public/icon.svg`).
 
 ---
 
@@ -254,5 +255,5 @@ Baseline principles for Phases 0–2:
 - **Phase 0 (`COFFEE-1`):** Spec & ADRs, Go/SQLite scaffold + migrations, OpenAPI 3.1 contract + TS typegen, initial schema + FTS5, auth/bootstrap/invites, `BlobStore` local media layer, React/TS/Vite PWA shell with neutral HIG tokens and embedded serving.
 - **Phase 1 (`COFFEE-9`):** Coffee shops CRUD + revision history, structured hours + timezone-aware *Open now*, `stay_format` & objective facts, coarse/binary shop reviews, categorized photos, FTS5 search, MapLibre GL + Nominatim lookup, and Google Places `PlaceLookupProvider`.
 - **Phase 2 (`COFFEE-10`):** Roasters & beans/roasts catalog, top-level Beans Library with filters, bean reviews & brew recipes, menu offering reviews, visit check-in diary, and private `user_notes`.
-- **Phase 3 (`COFFEE-11`):** Visual design exploration, mockups on real flows, final app name/branding, and polished desktop/mobile UI applied through `tokens.css`.
+- **Phase 3 (`COFFEE-11`):** Visual design exploration mockups (4 HIG-aligned directions), tentative Swiss Paper token system + ADR-0004, centralized tentative "Coffee Log" brand + geometric SVG mark, and desktop/mobile UI/accessibility polish.
 - **Phase 4 (`COFFEE-12`):** Workbox offline read caching & installable PWA polish, custom lists/collections, invite management UI, multi-user aggregate observation UI, and revision history viewer.

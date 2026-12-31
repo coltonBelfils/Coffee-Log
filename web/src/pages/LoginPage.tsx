@@ -2,6 +2,7 @@ import { useState, type FormEvent } from "react";
 import { Link } from "react-router-dom";
 import { isWebAuthnSupported } from "../api/webauthn";
 import { useLoginMutation, usePasskeyLoginMutation } from "../state/auth";
+import { BrandMark } from "../components/ui/BrandMark";
 import { Button } from "../components/ui/Button";
 import { Card } from "../components/ui/Card";
 import { Notice } from "../components/ui/Notice";
@@ -37,7 +38,10 @@ export function LoginPage({
     <div className="auth-layout">
       <div className="auth-panel">
         <header className="auth-header">
-          <span className="auth-brand">{appName}</span>
+          <span className="auth-brand">
+            <BrandMark className="shell-brand-mark" />
+            <span>{appName}</span>
+          </span>
           <h1 className="auth-title">Sign in</h1>
           <p className="auth-subtitle">
             {canUsePasskey

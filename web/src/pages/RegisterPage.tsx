@@ -2,6 +2,7 @@ import { useState, type FormEvent } from "react";
 import { Link } from "react-router-dom";
 import { ApiProblemError } from "../api/client";
 import { useRegisterMutation } from "../state/auth";
+import { BrandMark } from "../components/ui/BrandMark";
 import { Button } from "../components/ui/Button";
 import { Card } from "../components/ui/Card";
 import { Notice } from "../components/ui/Notice";
@@ -44,7 +45,10 @@ export function RegisterPage({
     <div className="auth-layout">
       <div className="auth-panel">
         <header className="auth-header">
-          <span className="auth-brand">{appName}</span>
+          <span className="auth-brand">
+            <BrandMark className="shell-brand-mark" />
+            <span>{appName}</span>
+          </span>
           <h1 className="auth-title">Create account</h1>
           <p className="auth-subtitle">Join with an invite code from the instance admin.</p>
         </header>

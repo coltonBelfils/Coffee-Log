@@ -14,6 +14,8 @@ const (
 	DefaultAddr               = ":8080"
 	DefaultDBPath             = "./data/coffeelog.db"
 	DefaultBlobDir            = "./data/blobs"
+	// DefaultAppName is the single backend default for the tentative app name
+	// (override via COFFEELOG_APP_NAME; served to clients on /api/v1/health).
 	DefaultAppName            = "Coffee Log"
 	DefaultEnv                = "development"
 	DefaultLogLevel           = "info"

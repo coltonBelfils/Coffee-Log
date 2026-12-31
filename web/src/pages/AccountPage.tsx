@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from "react";
 import type { User } from "../api/client";
+import { DEFAULT_APP_NAME } from "../config/brand";
 import { useCreateInviteMutation, useInvitesQuery, useLogoutMutation } from "../state/auth";
 import { useTheme, type ThemePreference } from "../state/theme";
 import { Button } from "../components/ui/Button";
@@ -16,9 +17,11 @@ const THEME_OPTIONS: Array<{ value: ThemePreference; label: string }> = [
 
 export function AccountPage({
   user,
+  appName = DEFAULT_APP_NAME,
   passkeysEnabled = false,
 }: {
   user: User;
+  appName?: string;
   passkeysEnabled?: boolean;
 }) {
   const { theme, setTheme } = useTheme();
@@ -88,7 +91,7 @@ export function AccountPage({
         </div>
       </Card>
 
-      <Card title="Appearance" description="Choose how Coffee Log adapts to your screen.">
+      <Card title="Appearance" description={`Choose how ${appName} adapts to your screen.`}>
         <div className="ui-segmented" role="group" aria-label="Appearance">
           {THEME_OPTIONS.map((opt) => (
             <button

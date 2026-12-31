@@ -12,6 +12,7 @@ import (
 	"github.com/go-webauthn/webauthn/protocol"
 	"github.com/go-webauthn/webauthn/webauthn"
 
+	"coffeelog/internal/config"
 	"coffeelog/internal/id"
 	"coffeelog/internal/store"
 )
@@ -69,7 +70,7 @@ func NewPasskeyService(opts PasskeyOptions) (*PasskeyService, error) {
 	}
 	displayName := strings.TrimSpace(opts.RPDisplayName)
 	if displayName == "" {
-		displayName = "Coffee Log"
+		displayName = config.DefaultAppName
 	}
 	wa, err := webauthn.New(&webauthn.Config{
 		RPDisplayName: displayName,

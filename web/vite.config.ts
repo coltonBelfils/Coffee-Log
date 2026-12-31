@@ -13,8 +13,8 @@ export default defineConfig({
         name: "Coffee Log",
         short_name: "Coffee Log",
         description: "Catalog and review coffee shops, roasters, beans, and offerings.",
-        theme_color: "#f5f5f7",
-        background_color: "#f5f5f7",
+        theme_color: "#f6f4ef",
+        background_color: "#f6f4ef",
         display: "standalone",
         start_url: "/",
         icons: [

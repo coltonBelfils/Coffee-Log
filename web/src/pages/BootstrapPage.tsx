@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from "react";
 import { ApiProblemError } from "../api/client";
 import { useBootstrapMutation } from "../state/auth";
+import { BrandMark } from "../components/ui/BrandMark";
 import { Button } from "../components/ui/Button";
 import { Card } from "../components/ui/Card";
 import { Notice } from "../components/ui/Notice";
@@ -37,7 +38,10 @@ export function BootstrapPage({
     <div className="auth-layout">
       <div className="auth-panel">
         <header className="auth-header">
-          <span className="auth-brand">{appName}</span>
+          <span className="auth-brand">
+            <BrandMark className="shell-brand-mark" />
+            <span>{appName}</span>
+          </span>
           <h1 className="auth-title">Create admin account</h1>
           <p className="auth-subtitle">
             Set up your first account to start logging coffee shops, beans, and notes. Additional users join by invite only.
