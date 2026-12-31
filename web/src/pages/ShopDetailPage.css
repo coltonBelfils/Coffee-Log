@@ -273,7 +273,7 @@ a.catalog-item-row__title:hover,
 }
 
 .detail-eyebrow--private {
-  display: inline-flex;
+  display: flex;
   align-items: center;
   gap: 5px;
   color: var(--accent);

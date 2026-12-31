@@ -79,3 +79,8 @@ export function useDeleteNoteMutation(
     },
   });
 }
+
+/** True when `entity` is a saved offline copy: the service worker leaves the private note out of those. */
+export function isNoteWithheld(entity: object | undefined): boolean {
+  return entity !== undefined && "my_note_withheld" in entity;
+}

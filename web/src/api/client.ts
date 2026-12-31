@@ -1,4 +1,6 @@
 import createClient from "openapi-fetch";
+import { OFFLINE_COPY_HEADER } from "../pwa/runtimeCaching";
+import { reportServerReachable } from "../state/connection";
 import type { components, paths } from "./schema";
 
 export type ApiProblem = components["schemas"]["Problem"];
@@ -113,10 +115,45 @@ export const apiBaseUrl =
     ? `${window.location.origin}/api/v1`
     : "/api/v1";
 
+/** The request never got an answer from our server: no network, or the server is down. */
+export class UnreachableError extends Error {
+  constructor(method: string) {
+    super(
+      method === "GET"
+        ? "Can't reach the server, and there's no saved copy on this device."
+        : "Can't reach the server, so this didn't go through. Try again when you're connected.",
+    );
+    this.name = "UnreachableError";
+  }
+}
+
+/** `fetch` for API calls. It records whether the server answered and explains it in plain words if not. */
+export async function apiFetch(input: RequestInfo | URL, init?: RequestInit): Promise<Response> {
+  const method = init?.method ?? (input instanceof Request ? input.method : "GET");
+  let response: Response;
+  try {
+    response = await (init ? globalThis.fetch(input, init) : globalThis.fetch(input));
+  } catch (error) {
+    if (error instanceof DOMException && error.name === "AbortError") {
+      throw error;
+    }
+    reportServerReachable(false);
+    throw new UnreachableError(method);
+  }
+  // A gateway error that isn't in the server's own format comes from a proxy in front of a stopped server.
+  const isProblem = response.headers.get("Content-Type")?.includes("application/problem+json");
+  if ([502, 503, 504].includes(response.status) && !isProblem) {
+    reportServerReachable(false);
+    throw new UnreachableError(method);
+  }
+  reportServerReachable(!response.headers.has(OFFLINE_COPY_HEADER));
+  return response;
+}
+
 export const apiClient = createClient<paths>({
   baseUrl: apiBaseUrl,
   credentials: "include",
-  fetch: (request) => globalThis.fetch(request),
+  fetch: (request) => apiFetch(request),
 });
 
 export function toApiError(error: unknown, status: number): ApiProblemError {

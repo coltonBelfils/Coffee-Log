@@ -54,9 +54,11 @@ export function RoastersPage() {
 
   const countLabel = roastersQuery.isLoading
     ? "Loading roasters…"
-    : roasters.length === 1
-      ? "1 roaster"
-      : `${roasters.length} roasters`;
+    : roastersQuery.isError && roasters.length === 0
+      ? "Roasters unavailable"
+      : roasters.length === 1
+        ? "1 roaster"
+        : `${roasters.length} roasters`;
 
   return (
     <div className="catalog-page">
@@ -116,7 +118,7 @@ export function RoastersPage() {
 
       {roastersQuery.isLoading ? (
         <p className="page-subtitle">Loading roasters…</p>
-      ) : roasters.length === 0 ? (
+      ) : roastersQuery.isError && roasters.length === 0 ? null : roasters.length === 0 ? (
         <Card
           title={paramQ ? "No matching roasters" : "No roasters yet"}
           description={

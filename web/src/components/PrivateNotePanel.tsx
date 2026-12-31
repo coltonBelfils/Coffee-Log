@@ -1,4 +1,4 @@
-import { useEffect, useId, useState, type FormEvent } from "react";
+import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { ApiProblemError, type NoteTargetType, type UserNote } from "../api/client";
 import { fetchMyNote, useDeleteNoteMutation, useUpsertNoteMutation } from "../state/notes";
 import { Button } from "./ui/Button";
@@ -8,6 +8,8 @@ export interface PrivateNotePanelProps {
   targetType: NoteTargetType;
   targetId: string;
   existingNote: UserNote | null | undefined;
+  /** The page is a saved offline copy, which leaves the note out. Not the same as having no note. */
+  withheld?: boolean;
   variant?: "section" | "compact";
   invalidateKeys?: readonly (readonly unknown[])[];
   placeholder?: string;
@@ -19,10 +21,16 @@ interface ConflictState {
   message: string;
 }
 
-export function PrivateNotePanel({
+export function PrivateNotePanel(props: PrivateNotePanelProps) {
+  // A different target is a different note: start afresh rather than carry a draft across.
+  return <NotePanel key={`${props.targetType}:${props.targetId}`} {...props} />;
+}
+
+function NotePanel({
   targetType,
   targetId,
   existingNote,
+  withheld = false,
   variant = "section",
   invalidateKeys = [],
   placeholder = "Private reminders for yourself (e.g. what to ask for, best seat, or recipe tweaks).",
@@ -47,14 +55,23 @@ export function PrivateNotePanel({
     ? `${existingNote.id}:${existingNote.version}:${existingNote.updated_at}`
     : "none";
 
+  const [everLoaded, setEverLoaded] = useState(!withheld);
+  const lastSyncKey = useRef(withheld ? null : syncKey);
+
   useEffect(() => {
+    // A saved copy knows nothing about the note, so keep whatever is loaded or half-written.
+    if (withheld || lastSyncKey.current === syncKey) {
+      return;
+    }
+    lastSyncKey.current = syncKey;
+    setEverLoaded(true);
     setBody(existingNote?.body ?? "");
     setBaseVersion(existingNote?.version ?? null);
     setHasSavedNote(Boolean(existingNote));
     setConfirmingDelete(false);
     setConflict(null);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [syncKey, targetType, targetId]);
+  }, [syncKey, withheld]);
 
   async function submitNote(versionToUse: number | null) {
     setStatusMessage(null);
@@ -142,7 +159,11 @@ export function PrivateNotePanel({
     });
   }
 
-  const formContent = (
+  const formContent = !everLoaded ? (
+    <p className="detail-muted">
+      If you wrote a note here, it isn't kept on this device. You'll see it when you're connected.
+    </p>
+  ) : (
     <form className="private-note-form" onSubmit={handleSubmit}>
       {conflict ? (
         <Notice tone="error">

@@ -161,9 +161,11 @@ export function ExplorePage() {
 
   const countLabel = shopsQuery.isLoading
     ? "Loading shops…"
-    : shops.length === 1
-      ? "1 shop"
-      : `${shops.length} shops`;
+    : shopsQuery.isError && shops.length === 0
+      ? "Shops unavailable"
+      : shops.length === 1
+        ? "1 shop"
+        : `${shops.length} shops`;
 
   return (
     <div className="explore-page">
@@ -298,7 +300,7 @@ export function ExplorePage() {
               <p className="page-subtitle sr-only">Loading coffee shops…</p>
               <SkeletonList count={3} />
             </div>
-          ) : shops.length === 0 ? (
+          ) : shopsQuery.isError && shops.length === 0 ? null : shops.length === 0 ? (
             hasActiveFilters ? (
               <Card
                 title="No shops match these filters"

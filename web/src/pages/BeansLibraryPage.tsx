@@ -210,9 +210,11 @@ export function BeansLibraryPage() {
 
   const countLabel = beansQuery.isLoading
     ? "Loading beans…"
-    : beans.length === 1
-      ? "1 bean"
-      : `${beans.length} beans`;
+    : beansQuery.isError && beans.length === 0
+      ? "Beans unavailable"
+      : beans.length === 1
+        ? "1 bean"
+        : `${beans.length} beans`;
 
   return (
     <div className="catalog-page">
@@ -421,7 +423,7 @@ export function BeansLibraryPage() {
           <p className="page-subtitle sr-only">Loading beans…</p>
           <SkeletonList count={4} />
         </div>
-      ) : beans.length === 0 ? (
+      ) : beansQuery.isError && beans.length === 0 ? null : beans.length === 0 ? (
         hasActiveFilters ? (
           <Card
             title="No beans match these filters"

@@ -231,6 +231,34 @@ a {
   font-weight: 600;
 }
 
+.status-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-4);
+  /* Full-width strip whose text lines up with the top bar's content. */
+  padding: var(--space-2) max(var(--space-4), calc((100% - var(--content-max-width)) / 2));
+  border-bottom: 1px solid var(--border);
+  font-size: var(--text-sm);
+  color: var(--ink);
+  background-color: var(--surface-subtle);
+}
+
+.status-bar--offline {
+  background-color: var(--caution-bg);
+}
+
+.status-bar__text {
+  flex: 1 1 9rem;
+  margin: 0;
+}
+
+.status-bar__actions {
+  display: flex;
+  gap: var(--space-2);
+}
+
 .shell-main {
   flex: 1;
   width: 100%;

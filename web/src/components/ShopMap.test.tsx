@@ -36,7 +36,12 @@ const mapMocks = vi.hoisted(() => {
     return inst;
   });
   const LngLatBoundsMock = vi.fn(() => boundsInstance);
+  // Called once, when ShopMap is imported.
+  const workerUrls: string[] = [];
+  const setWorkerUrl = (url: string) => void workerUrls.push(url);
   return {
+    workerUrls,
+    setWorkerUrl,
     mapInstance,
     markerInstances,
     boundsInstance,
@@ -52,6 +57,7 @@ vi.mock("maplibre-gl", () => ({
   NavigationControl: mapMocks.NavigationControlMock,
   Marker: mapMocks.MarkerMock,
   LngLatBounds: mapMocks.LngLatBoundsMock,
+  setWorkerUrl: mapMocks.setWorkerUrl,
 }));
 
 vi.mock("maplibre-gl/dist/maplibre-gl.css", () => ({}));
@@ -104,6 +110,10 @@ afterEach(() => {
 });
 
 describe("ShopMap", () => {
+  it("tells MapLibre where the build puts its worker, which it can't work out from a bundle", () => {
+    expect(mapMocks.workerUrls).toEqual([expect.stringContaining("maplibre-gl-worker")]);
+  });
+
   it("renders accessible fallback without throwing when WebGL is unavailable", () => {
     vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(null);
     const onSelect = vi.fn();

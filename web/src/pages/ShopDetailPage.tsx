@@ -20,6 +20,7 @@ import {
   SHOP_COARSE_SCALES,
 } from "../config/ratings";
 import { useAuthStatus } from "../state/auth";
+import { isNoteWithheld } from "../state/notes";
 import {
   formatOpenStatus,
   formatShopLocation,
@@ -202,6 +203,7 @@ export function ShopDetailPage({ currentUser, userCount }: ShopDetailPageProps) 
         targetType="shop"
         targetId={shop.id}
         existingNote={detail.my_note}
+        withheld={isNoteWithheld(detail)}
         invalidateKeys={[shopKeys.detail(shop.id)]}
       />
 

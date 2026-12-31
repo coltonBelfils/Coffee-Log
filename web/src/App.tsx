@@ -1,8 +1,10 @@
 import { useEffect, useState } from "react";
 import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
+import { UnreachableError } from "./api/client";
 import { isWebAuthnSupported } from "./api/webauthn";
 import { AppShell } from "./components/AppShell";
 import { PasskeyEnrollmentPrompt } from "./components/PasskeyManager";
+import { Button } from "./components/ui/Button";
 import { Notice } from "./components/ui/Notice";
 import { AccountPage } from "./pages/AccountPage";
 import { BeanDetailPage } from "./pages/BeanDetailPage";
@@ -21,6 +23,29 @@ import { ShopDetailPage } from "./pages/ShopDetailPage";
 import { ShopFormPage } from "./pages/ShopFormPage";
 import { VisitsDiaryPage } from "./pages/VisitsDiaryPage";
 import { useAppName, useAuthStatus, useCurrentUser } from "./state/auth";
+
+function StartupError({
+  error,
+  whatFailed,
+  onRetry,
+}: {
+  error: Error;
+  whatFailed: string;
+  onRetry: () => void;
+}) {
+  return (
+    <div className="auth-layout">
+      <div className="auth-panel">
+        <Notice tone="error">
+          {error instanceof UnreachableError
+            ? "Can't reach the server. Check your connection, then try again."
+            : `${whatFailed}: ${error.message}`}
+        </Notice>
+        <Button onClick={onRetry}>Try again</Button>
+      </div>
+    </div>
+  );
+}
 
 export function AppRoutes() {
   const appName = useAppName();
@@ -46,13 +71,11 @@ export function AppRoutes() {
 
   if (statusQuery.isError) {
     return (
-      <div className="auth-layout">
-        <div className="auth-panel">
-          <Notice tone="error">
-            Unable to connect to the server: {statusQuery.error.message}
-          </Notice>
-        </div>
-      </div>
+      <StartupError
+        error={statusQuery.error}
+        whatFailed="Unable to connect to the server"
+        onRetry={() => void statusQuery.refetch()}
+      />
     );
   }
 
@@ -73,13 +96,11 @@ export function AppRoutes() {
 
   if (userQuery.isError) {
     return (
-      <div className="auth-layout">
-        <div className="auth-panel">
-          <Notice tone="error">
-            Unable to verify your session: {userQuery.error.message}
-          </Notice>
-        </div>
-      </div>
+      <StartupError
+        error={userQuery.error}
+        whatFailed="Unable to verify your session"
+        onRetry={() => void userQuery.refetch()}
+      />
     );
   }
 

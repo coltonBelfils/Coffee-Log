@@ -1,7 +1,8 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
 import {
   apiClient,
   toApiError,
+  UnreachableError,
   type AuthStatus,
   type Invite,
   type InviteCreated,
@@ -10,6 +11,7 @@ import {
 } from "../api/client";
 import { createPasskey, getPasskey } from "../api/webauthn";
 import { DEFAULT_APP_NAME } from "../config/brand";
+import { forgetSession, purgeOfflineCaches, readRememberedSession, rememberSession } from "./offlineData";
 
 export const authKeys = {
   health: ["health"] as const,
@@ -18,6 +20,24 @@ export const authKeys = {
   invites: ["auth", "invites"] as const,
   passkeys: ["auth", "passkeys"] as const,
 };
+
+/** Drops everything loaded for a person, in memory and on the device, except the sign-in state itself. */
+async function clearPersonalData(qc: QueryClient): Promise<void> {
+  forgetSession();
+  const keep: readonly unknown[] = [authKeys.health, authKeys.status, authKeys.me].map((key) => key.join());
+  qc.removeQueries({ predicate: (query) => !keep.includes(query.queryKey.join()) });
+  // Signing in or out must still finish if the browser refuses access to its storage.
+  await purgeOfflineCaches().catch(() => undefined);
+}
+
+async function startSession(qc: QueryClient, user: User): Promise<void> {
+  await clearPersonalData(qc);
+  qc.setQueryData(authKeys.me, user);
+  const status = qc.getQueryData<AuthStatus>(authKeys.status);
+  if (status) {
+    rememberSession({ user, status: { ...status, needs_bootstrap: false } });
+  }
+}
 
 export function useAppName(): string {
   const query = useQuery({
@@ -39,28 +59,52 @@ export function useAuthStatus() {
   return useQuery<AuthStatus>({
     queryKey: authKeys.status,
     queryFn: async () => {
-      const { data, response } = await apiClient.GET("/auth/status");
-      if (!response.ok || !data) {
-        throw toApiError("Failed to load authentication status.", response.status);
+      try {
+        const { data, response } = await apiClient.GET("/auth/status");
+        if (!response.ok || !data) {
+          throw toApiError("Failed to load authentication status.", response.status);
+        }
+        return data;
+      } catch (error) {
+        const remembered = error instanceof UnreachableError ? readRememberedSession() : null;
+        if (remembered) {
+          return remembered.status;
+        }
+        throw error;
       }
-      return data;
     },
   });
 }
 
 export function useCurrentUser(enabled: boolean) {
+  const qc = useQueryClient();
   return useQuery<User | null>({
     queryKey: authKeys.me,
     enabled,
     queryFn: async () => {
-      const { data, error, response } = await apiClient.GET("/auth/me");
-      if (response.status === 401) {
-        return null;
+      try {
+        const { data, error, response } = await apiClient.GET("/auth/me");
+        if (response.status === 401) {
+          await clearPersonalData(qc);
+          return null;
+        }
+        if (error || !data) {
+          throw toApiError(error, response.status);
+        }
+        const status = qc.getQueryData<AuthStatus>(authKeys.status);
+        if (status) {
+          rememberSession({ user: data, status });
+        }
+        return data;
+      } catch (error) {
+        // Sign-in is never cached, so without a connection fall back to who was last signed in here.
+        // The server still checks the session on every request it receives.
+        const remembered = error instanceof UnreachableError ? readRememberedSession() : null;
+        if (remembered) {
+          return remembered.user;
+        }
+        throw error;
       }
-      if (error || !data) {
-        throw toApiError(error, response.status);
-      }
-      return data;
     },
     retry: false,
   });
@@ -76,8 +120,8 @@ export function useBootstrapMutation() {
       }
       return data;
     },
-    onSuccess: (data) => {
-      qc.setQueryData(authKeys.me, data.user);
+    onSuccess: async (data) => {
+      await startSession(qc, data.user);
       void qc.invalidateQueries({ queryKey: authKeys.status });
     },
   });
@@ -93,8 +137,8 @@ export function useLoginMutation() {
       }
       return data;
     },
-    onSuccess: (data) => {
-      qc.setQueryData(authKeys.me, data.user);
+    onSuccess: async (data) => {
+      await startSession(qc, data.user);
     },
   });
 }
@@ -109,8 +153,8 @@ export function useRegisterMutation() {
       }
       return data;
     },
-    onSuccess: (data) => {
-      qc.setQueryData(authKeys.me, data.user);
+    onSuccess: async (data) => {
+      await startSession(qc, data.user);
       void qc.invalidateQueries({ queryKey: authKeys.status });
     },
   });
@@ -125,10 +169,10 @@ export function useLogoutMutation() {
         throw toApiError("Failed to sign out.", response.status);
       }
     },
-    onSuccess: () => {
+    onSuccess: async () => {
+      await qc.cancelQueries();
       qc.setQueryData(authKeys.me, null);
-      qc.removeQueries({ queryKey: authKeys.invites });
-      qc.removeQueries({ queryKey: authKeys.passkeys });
+      await clearPersonalData(qc);
     },
   });
 }
@@ -246,8 +290,8 @@ export function usePasskeyLoginMutation() {
       }
       return finish.data;
     },
-    onSuccess: (data) => {
-      qc.setQueryData(authKeys.me, data.user);
+    onSuccess: async (data) => {
+      await startSession(qc, data.user);
     },
   });
 }

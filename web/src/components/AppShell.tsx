@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { Link, Outlet, useLocation } from "react-router-dom";
+import { PwaStatusBar } from "./PwaStatusBar";
 import { BrandMark } from "./ui/BrandMark";
 
 type NavPath = "/" | "/beans" | "/visits" | "/lists" | "/account";
@@ -128,6 +129,8 @@ export function AppShell({ appName }: { appName: string }) {
           </nav>
         </div>
       </header>
+
+      <PwaStatusBar appName={appName} />
 
       <main id="main-content" className="shell-main" tabIndex={-1}>
         <Outlet />

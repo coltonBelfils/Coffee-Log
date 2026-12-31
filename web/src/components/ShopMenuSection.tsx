@@ -18,6 +18,7 @@ import {
   summarizeCoarseMode,
 } from "../config/ratings";
 import { useBeansInfiniteQuery } from "../state/catalog";
+import { isNoteWithheld } from "../state/notes";
 import {
   formatMenuCategory,
   formatPriceCents,
@@ -429,6 +430,7 @@ function MenuItemDrawer({
           targetType="menu_item"
           targetId={item.id}
           existingNote={effectiveNote}
+          withheld={isNoteWithheld(detailQuery.data)}
           variant="compact"
           invalidateKeys={[menuKeys.detail(item.id)]}
           placeholder="Private reminder about this offering (e.g. ask for half-sweet)."

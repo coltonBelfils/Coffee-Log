@@ -18,6 +18,7 @@ import {
   useBeansInfiniteQuery,
   useRoasterDetailQuery,
 } from "../state/catalog";
+import { isNoteWithheld } from "../state/notes";
 import "./BeansLibraryPage.css";
 import "./ShopDetailPage.css";
 
@@ -256,6 +257,7 @@ export function RoasterDetailPage({ currentUser, userCount = 1 }: RoasterDetailP
         targetType="roaster"
         targetId={roaster.id}
         existingNote={detail.my_note}
+        withheld={isNoteWithheld(detail)}
         invalidateKeys={[roasterKeys.detail(roaster.id)]}
       />
     </div>

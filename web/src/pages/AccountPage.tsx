@@ -4,7 +4,9 @@ import { useLogoutMutation } from "../state/auth";
 import { useTheme, type ThemePreference } from "../state/theme";
 import { Button } from "../components/ui/Button";
 import { Card } from "../components/ui/Card";
+import { Notice } from "../components/ui/Notice";
 import { InviteManager } from "../components/InviteManager";
+import { OfflineSettings } from "../components/OfflineSettings";
 import { PasskeyManager } from "../components/PasskeyManager";
 
 const THEME_OPTIONS: Array<{ value: ThemePreference; label: string }> = [
@@ -30,7 +32,7 @@ export function AccountPage({
     <div className="stack-md">
       <header className="page-header">
         <h1 className="page-title">Account</h1>
-        <p className="page-subtitle">Profile, appearance, security, and invites.</p>
+        <p className="page-subtitle">Profile, appearance, offline use, and security.</p>
       </header>
 
       <Card title="Profile">
@@ -48,6 +50,9 @@ export function AccountPage({
             <span>{user.role}</span>
           </div>
         </div>
+        {logout.isError ? (
+          <Notice tone="error">You're still signed in. {logout.error.message}</Notice>
+        ) : null}
         <div>
           <Button variant="secondary" loading={logout.isPending} onClick={() => logout.mutate()}>
             Sign out
@@ -69,6 +74,10 @@ export function AccountPage({
             </button>
           ))}
         </div>
+      </Card>
+
+      <Card title="App & offline">
+        <OfflineSettings appName={appName} />
       </Card>
 
       <Card

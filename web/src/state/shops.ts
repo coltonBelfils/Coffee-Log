@@ -1,6 +1,7 @@
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   apiBaseUrl,
+  apiFetch,
   apiClient,
   toApiError,
   type CreateShopRequest,
@@ -498,7 +499,7 @@ export function useUploadTargetPhotoMutation(
       }
       formData.append("visibility", visibility ?? "public");
 
-      const response = await globalThis.fetch(`${apiBaseUrl}/photos`, {
+      const response = await apiFetch(`${apiBaseUrl}/photos`, {
         method: "POST",
         credentials: "include",
         body: formData,

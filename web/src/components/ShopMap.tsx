@@ -2,11 +2,15 @@ import { useEffect, useMemo, useRef } from "react";
 import { Link } from "react-router-dom";
 import * as maplibregl from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
+import maplibreWorkerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url";
 import type { Shop } from "../api/client";
 import { resolveMapStyle } from "../config/map";
 import { formatOpenStatus, formatShopLocation, STAY_FORMAT_LABELS } from "../state/shops";
 import { useTheme } from "../state/theme";
 import "../pages/ExplorePage.css";
+
+// MapLibre looks for its worker next to its own file, which isn't there once Vite has bundled it.
+maplibregl.setWorkerUrl(maplibreWorkerUrl);
 
 export interface ShopMapProps {
   shops: Shop[];

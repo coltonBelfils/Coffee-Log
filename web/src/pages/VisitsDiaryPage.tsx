@@ -115,9 +115,11 @@ export function VisitsDiaryPage() {
           <p className="page-subtitle">
             {diaryQuery.isLoading
               ? "Loading visit diary…"
-              : visits.length === 1
-                ? "1 check-in across your shops"
-                : `${visits.length} check-ins across your shops`}
+              : diaryQuery.isError && visits.length === 0
+                ? "Visits unavailable"
+                : visits.length === 1
+                  ? "1 check-in across your shops"
+                  : `${visits.length} check-ins across your shops`}
           </p>
         </div>
         <Link to="/" className="ui-button ui-button--secondary">
@@ -136,7 +138,7 @@ export function VisitsDiaryPage() {
           <p className="page-subtitle sr-only">Loading visits…</p>
           <SkeletonList count={3} />
         </div>
-      ) : visits.length === 0 ? (
+      ) : diaryQuery.isError && visits.length === 0 ? null : visits.length === 0 ? (
         <Card
           title="No visits logged yet"
           description="Open any coffee shop and check in to track what you ordered and how noisy or busy it felt at that time of day."

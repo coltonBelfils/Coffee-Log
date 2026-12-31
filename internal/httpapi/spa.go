@@ -43,6 +43,13 @@ func NewSPAHandler(assets fs.FS) http.Handler {
 				w.Header().Set("Cache-Control", "public, max-age=31536000, immutable")
 			} else if isNoCacheSPAFile(clean) {
 				w.Header().Set("Cache-Control", "no-cache")
+			} else {
+				// Icons have no content hash in their name, so let browsers reuse them for a day only.
+				w.Header().Set("Cache-Control", "public, max-age=86400")
+			}
+			if path.Ext(clean) == ".webmanifest" {
+				// Not in Go's built-in table, and minimal hosts have no system one.
+				w.Header().Set("Content-Type", "application/manifest+json")
 			}
 			fileServer.ServeHTTP(w, r)
 			return

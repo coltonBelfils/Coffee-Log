@@ -1,6 +1,6 @@
 # Coffee Log — Architecture & Product Specification
 
-> **Status:** Initial living specification (Phase 0)  
+> **Status:** Living specification; Phases 0–4 delivered  
 > **Provisional Name:** *Coffee Log* (actual name pending — keep brand strings centralized in config for easy rename)  
 > **Source of Truth:** This document and ADRs under [`docs/adr/`](adr/)
 
@@ -50,7 +50,7 @@ Core goals:
   - **Driver:** `modernc.org/sqlite` (confirmed — pure Go, zero CGo, built-in FTS5 without extra build tags). See [ADR-0001](adr/0001-architecture-and-stack.md). The driver import is isolated in `internal/store/sqlite/db.go`.
   - **Postgres portability:** Keep all SQL behind Go store interfaces, use UUIDv7/ULID text IDs, and store timestamps as RFC3339 UTC strings.
 - **API Contract:** OpenAPI 3.1 in `api/openapi.yaml`, versioned under `/api/v1`. TypeScript API types are generated directly from this file so backend/frontend drift fails compilation.
-- **Frontend (Web/PWA):** TypeScript (`strict: true`), React, Vite, MapLibre GL JS (open vector map engine, customizable styles, native SDK counterparts later), Workbox/PWA manifest (expanded in Phase 4).
+- **Frontend (Web/PWA):** TypeScript (`strict: true`), React, Vite, MapLibre GL JS (open vector map engine, customizable styles, native SDK counterparts later), Workbox service worker and PWA manifest (see [Offline & installable app](#offline--installable-app)).
 - **Single-Artifact Deployment:** Built `web/dist` assets are embedded into the Go binary via `//go:embed` for self-hosted deployment alongside the SQLite database file and local photo directory.
 - **Media Storage (`BlobStore`):** Image binaries are never stored in SQLite. A small `BlobStore` interface (`Put`, `Get`, `Delete`, `Exists`) backs local disk storage now and enables S3/R2 later.
 - **Place Lookup (`PlaceLookupProvider`):** Provider-agnostic interface for searching and importing shop metadata (name, address, coordinates, hours/links when available). Ships with **OpenStreetMap/Nominatim** first and adds **Google Places** in Phase 1. Provider-specific IDs are stored in a nullable external references table so shops are never coupled to one provider.
@@ -176,7 +176,7 @@ All sub-ratings are optional (progressive disclosure). After real-world usage, o
 
 - **`users`:** `id`, `email` (or username), `display_name`, `password_hash` (Argon2id), `role` (`admin` | `member`), `created_at`.
 - **First-run bootstrap:** When zero users exist, a dedicated bootstrap endpoint/screen creates the initial `admin` account. Once created, bootstrap is permanently disabled.
-- **Invite-only registration:** Additional users register via single-use or bounded-use `invites` (`token_hash`, `created_by`, `expires_at`, `used_by`, `used_at`).
+- **Invite-only registration:** Additional users register via single-use or bounded-use `invites` (`token_hash`, `created_by`, `expires_at`, `used_by`, `used_at`). Admins create, share (as a link or a code) and revoke them on the Account page.
 - **Dual auth transport (web + future native):**
   - Web/PWA: `HttpOnly`, `SameSite=Lax`, `Secure` (in production) session cookies backed by a `sessions` table.
   - Native clients: `Authorization: Bearer <access_token>` plus rotating `refresh_tokens` stored hashed in SQLite.
@@ -197,14 +197,36 @@ All sub-ratings are optional (progressive disclosure). After real-world usage, o
 - **Pagination:** Keyset/cursor pagination (`limit`, `cursor`, `next_cursor`) on list endpoints so results stay stable under concurrent writes.
 - **Optimistic concurrency:** Mutable catalog entities (`shops`, `roasters`, `beans`, `menu_items`, `user_notes`) include an integer `version`; updates accept/validate expected version and return `409 Conflict` on mismatch.
 - **Key endpoints (high level):**
-  - `/auth/*` — bootstrap, login, logout, session refresh, me, invites (admin).
-  - `/shops`, `/shops/{id}`, `/shops/{id}/hours`, `/shops/{id}/revisions`, `/shops/{id}/beans`, `/shops/{id}/menu-items`, `/shops/{id}/reviews`, `/shops/{id}/visits`, `/shops/{id}/note`.
-  - `/roasters`, `/roasters/{id}`, `/roasters/{id}/note`.
-  - `/beans`, `/beans/{id}`, `/beans/{id}/reviews`, `/beans/{id}/note`.
-  - `/menu-items/{id}/reviews`, `/menu-items/{id}/note`.
-  - `/lists`, `/lists/{id}`, `/photos`, `/photos/{id}/file`.
+  - `/auth/*` — bootstrap, login, logout, session refresh, me, passkeys, invites (admin: create, list, revoke).
+  - `/shops`, `/shops/{id}`, `/shops/{id}/hours`, `/shops/{id}/revisions`, `/shops/{id}/beans`, `/shops/{id}/menu-items`, `/shops/{id}/reviews`, `/shops/{id}/visits`.
+  - `/roasters`, `/roasters/{id}`, `/roasters/{id}/revisions`.
+  - `/beans`, `/beans/{id}`, `/beans/{id}/revisions`, `/beans/{id}/reviews`.
+  - `/menu-items/{id}`, `/menu-items/{id}/revisions`, `/menu-items/{id}/reviews`.
+  - `/visits`, `/visits/{id}`, `/notes/{targetType}/{targetId}` (owner only).
+  - `/lists`, `/lists/{id}`, `/lists/{id}/items/{targetType}/{targetId}`, `/photos`, `/photos/{id}/file`, `/photos/{id}/thumb`.
   - `/search` — FTS5 unified search across shops, roasters, beans, and public reviews.
   - `/places/search` & `/places/{provider}/{externalId}` — `PlaceLookupProvider` endpoints (Nominatim first, Google Places in Phase 1).
+
+### Offline & installable app
+
+The web app installs as a PWA and stays readable without a connection. It does not queue changes: saving offline fails at once with a plain message and the form keeps its text.
+
+Rules live in `web/src/pwa/runtimeCaching.ts` (first match wins):
+
+| Request | Strategy | Why |
+| --- | --- | --- |
+| `/api/v1/auth/*`, `/api/v1/notes/*` | Network only | Credentials and private notes are never written to disk. |
+| `/search`, `/places/*`, any read with `q=` | Not handled | Old results aren't useful, and what someone typed shouldn't be stored. |
+| Photo files and thumbnails | Stale while revalidate | A photo's content never changes under its ID. |
+| Other API reads | Network first (10 s limit) | Fresh when possible, saved copy otherwise. Only `200` JSON is saved. |
+| Map styles, tiles, fonts | Stale while revalidate | From the configured map hosts (`VITE_MAP_STYLE_LIGHT/DARK`). |
+
+- **Private notes stay off the device.** Shop, roaster, bean, and menu item details embed the caller's `my_note`, so the service worker removes it before saving and marks the copy `my_note_withheld`. The note panel then says the note isn't available offline rather than showing an empty note that could overwrite the real one.
+- **What is saved is still personal.** Saved copies include the signed-in person's private reviews, visits, and lists, unencrypted in the browser's own storage. Signing out, signing in, an expired session, or **Remove saved copies** on the Account page deletes every `coffeelog-offline-*` cache. The first three also clear what is loaded in memory.
+- **Opening the app offline.** Sign-in state is never cached, so the app remembers who was last signed in (name, email, role; no credentials) in `localStorage` and opens for them when the server can't be reached. Signing out forgets them. Signing out itself needs a connection, because only the server can end the session.
+- **Knowing the connection state.** Saved copies carry an `X-Offline-Copy` header. The API client uses it, plus failed requests and proxy gateway errors, to tell "offline" from "can't reach the server". The status bar shows which one applies, and everything on screen reloads once the server answers.
+- **Updates wait for the person.** A new version is announced in the status bar and applied on **Reload**, so an update never discards a half-written review.
+- **HTTPS is required** for offline use and installing (browsers exempt `localhost`). Without it the app works normally online, and the Account page says why offline reading isn't available.
 
 ---
 
@@ -256,4 +278,4 @@ Design principles:
 - **Phase 1 (`COFFEE-9`):** Coffee shops CRUD + revision history, structured hours + timezone-aware *Open now*, `stay_format` & objective facts, coarse/binary shop reviews, categorized photos, FTS5 search, MapLibre GL + Nominatim lookup, and Google Places `PlaceLookupProvider`.
 - **Phase 2 (`COFFEE-10`):** Roasters & beans/roasts catalog, top-level Beans Library with filters, bean reviews & brew recipes, menu offering reviews, visit check-in diary, and private `user_notes`.
 - **Phase 3 (`COFFEE-11`):** Visual design exploration mockups (4 HIG-aligned directions), tentative Swiss Paper token system + ADR-0004, centralized tentative "Coffee Log" brand + geometric SVG mark, and desktop/mobile UI/accessibility polish.
-- **Phase 4 (`COFFEE-12`):** Workbox offline read caching & installable PWA polish, custom lists/collections, invite management UI, multi-user aggregate observation UI, and revision history viewer.
+- **Phase 4 (`COFFEE-12`):** Offline reading and installable PWA, custom lists/collections with save-to-list on shops, beans, roasters, and menu items, invite management, community summaries of reviews and visit observations (hidden while there is one user), and edit history with field-by-field changes.

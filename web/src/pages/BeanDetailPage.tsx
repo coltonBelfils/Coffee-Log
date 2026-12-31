@@ -23,6 +23,7 @@ import {
   formatCoarseValue,
 } from "../config/ratings";
 import { useAuthStatus } from "../state/auth";
+import { isNoteWithheld } from "../state/notes";
 import {
   BEAN_STATUS_LABELS,
   beanKeys,
@@ -338,6 +339,7 @@ export function BeanDetailPage({ currentUser, userCount }: BeanDetailPageProps) 
         targetType="bean"
         targetId={bean.id}
         existingNote={detail.my_note}
+        withheld={isNoteWithheld(detail)}
         invalidateKeys={[beanKeys.detail(bean.id)]}
         placeholder="Private reminders (e.g. your best grind click setting or resting time)."
       />
