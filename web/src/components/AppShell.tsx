@@ -1,4 +1,4 @@
-import { NavLink, Outlet } from "react-router-dom";
+import { NavLink, Outlet, useLocation } from "react-router-dom";
 
 const NAV_ITEMS = [
   { to: "/", label: "Explore", end: true },
@@ -8,6 +8,16 @@ const NAV_ITEMS = [
 ] as const;
 
 export function AppShell({ appName }: { appName: string }) {
+  const location = useLocation();
+  const inRoasters = location.pathname.startsWith("/roasters");
+
+  function linkAriaCurrent(itemTo: string, isActive: boolean): "page" | undefined {
+    if (isActive || (itemTo === "/beans" && inRoasters)) {
+      return "page";
+    }
+    return undefined;
+  }
+
   return (
     <div className="shell">
       <header className="shell-topbar">
@@ -16,16 +26,24 @@ export function AppShell({ appName }: { appName: string }) {
             {appName}
           </NavLink>
           <nav className="shell-nav" aria-label="Primary">
-            {NAV_ITEMS.map((item) => (
-              <NavLink
-                key={item.to}
-                to={item.to}
-                end={item.end}
-                className="shell-nav-link"
-              >
-                {item.label}
-              </NavLink>
-            ))}
+            {NAV_ITEMS.map((item) => {
+              const active =
+                item.to === "/"
+                  ? location.pathname === "/"
+                  : location.pathname.startsWith(item.to) ||
+                    (item.to === "/beans" && inRoasters);
+              return (
+                <NavLink
+                  key={item.to}
+                  to={item.to}
+                  end={item.end}
+                  className="shell-nav-link"
+                  aria-current={linkAriaCurrent(item.to, active)}
+                >
+                  {item.label}
+                </NavLink>
+              );
+            })}
           </nav>
         </div>
       </header>
@@ -35,16 +53,24 @@ export function AppShell({ appName }: { appName: string }) {
       </main>
 
       <nav className="shell-tabbar" aria-label="Primary mobile">
-        {NAV_ITEMS.map((item) => (
-          <NavLink
-            key={item.to}
-            to={item.to}
-            end={item.end}
-            className="shell-tab-link"
-          >
-            {item.label}
-          </NavLink>
-        ))}
+        {NAV_ITEMS.map((item) => {
+          const active =
+            item.to === "/"
+              ? location.pathname === "/"
+              : location.pathname.startsWith(item.to) ||
+                (item.to === "/beans" && inRoasters);
+          return (
+            <NavLink
+              key={item.to}
+              to={item.to}
+              end={item.end}
+              className="shell-tab-link"
+              aria-current={linkAriaCurrent(item.to, active)}
+            >
+              {item.label}
+            </NavLink>
+          );
+        })}
       </nav>
     </div>
   );

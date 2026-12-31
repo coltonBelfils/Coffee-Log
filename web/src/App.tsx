@@ -5,11 +5,15 @@ import { AppShell } from "./components/AppShell";
 import { PasskeyEnrollmentPrompt } from "./components/PasskeyManager";
 import { Notice } from "./components/ui/Notice";
 import { AccountPage } from "./pages/AccountPage";
+import { BeansLibraryPage } from "./pages/BeansLibraryPage";
 import { BootstrapPage } from "./pages/BootstrapPage";
 import { ExplorePage } from "./pages/ExplorePage";
 import { LoginPage } from "./pages/LoginPage";
 import { PlaceholderPage } from "./pages/PlaceholderPage";
 import { RegisterPage } from "./pages/RegisterPage";
+import { RoasterDetailPage } from "./pages/RoasterDetailPage";
+import { RoasterFormPage } from "./pages/RoasterFormPage";
+import { RoastersPage } from "./pages/RoastersPage";
 import { ShopDetailPage } from "./pages/ShopDetailPage";
 import { ShopFormPage } from "./pages/ShopFormPage";
 import { useAppName, useAuthStatus, useCurrentUser } from "./state/auth";
@@ -116,17 +120,52 @@ export function AppRoutes() {
           }
         />
         <Route path="/shops/:shopId/edit" element={<ShopFormPage mode="edit" />} />
+        <Route path="/beans" element={<BeansLibraryPage />} />
         <Route
-          path="/beans"
+          path="/beans/new"
           element={
             <PlaceholderPage
-              title="Beans"
-              subtitle="Roasters, specific roasts, tasting notes, and brew logs."
-              cardTitle="Phase 2 coming up"
-              description="Roaster records, origin/process filtering, bean reviews, menu item ratings, visit logs, and private personal notes arrive in Phase 2."
+              title="Add bean"
+              subtitle="Bean creation form arrives in the next step."
+              cardTitle="Bean form"
+              description="Create and edit specific roasts with origins and tasting notes."
             />
           }
         />
+        <Route
+          path="/beans/:beanId"
+          element={
+            <PlaceholderPage
+              title="Bean detail"
+              subtitle="Bean details, reviews, and brew logs arrive in the next step."
+              cardTitle="Bean detail"
+              description="Origins, bag tasting notes, reviews, brew recipes, and private notes."
+            />
+          }
+        />
+        <Route
+          path="/beans/:beanId/edit"
+          element={
+            <PlaceholderPage
+              title="Edit bean"
+              subtitle="Bean editing arrives in the next step."
+              cardTitle="Edit bean"
+              description="Update canonical bean specs and origins."
+            />
+          }
+        />
+        <Route path="/roasters" element={<RoastersPage />} />
+        <Route path="/roasters/new" element={<RoasterFormPage mode="create" />} />
+        <Route
+          path="/roasters/:roasterId"
+          element={
+            <RoasterDetailPage
+              currentUser={user}
+              userCount={statusQuery.data?.user_count ?? 1}
+            />
+          }
+        />
+        <Route path="/roasters/:roasterId/edit" element={<RoasterFormPage mode="edit" />} />
         <Route
           path="/lists"
           element={
