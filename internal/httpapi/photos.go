@@ -2,6 +2,7 @@ package httpapi
 
 import (
 	"bytes"
+	"context"
 	"errors"
 	"io"
 	"net/http"
@@ -70,6 +71,25 @@ func toPhotoResponse(p *store.Photo) photoResponse {
 		ThumbURL:   "/api/v1/photos/" + p.ID + "/thumb",
 		CreatedAt:  p.CreatedAt,
 	}
+}
+
+func (s *Server) listVisiblePhotos(ctx context.Context, targetType, targetID, viewerUserID string) []photoResponse {
+	photos := make([]photoResponse, 0)
+	if s.photos == nil {
+		return photos
+	}
+	stored, err := s.photos.ListPhotosByTarget(ctx, targetType, targetID)
+	if err != nil {
+		s.logger.Error("load photos failed", "target_type", targetType, "target_id", targetID, "error", err)
+		return photos
+	}
+	for i := range stored {
+		if stored[i].Visibility == "private" && stored[i].UploadedBy != viewerUserID {
+			continue
+		}
+		photos = append(photos, toPhotoResponse(&stored[i]))
+	}
+	return photos
 }
 
 func (s *Server) handleUploadPhoto(w http.ResponseWriter, r *http.Request) {

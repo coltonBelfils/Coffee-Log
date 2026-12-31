@@ -507,13 +507,7 @@ paths:
           content:
             application/json:
               schema:
-                type: object
-                required: [items]
-                properties:
-                  items:
-                    type: array
-                    items:
-                      $ref: '#/components/schemas/ShopBean'
+                $ref: '#/components/schemas/ShopBeanListResponse'
     post:
       tags: [Shops, Beans]
       operationId: linkShopBean
@@ -545,7 +539,7 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/UpsertShopBeanRequest'
+              $ref: '#/components/schemas/UpdateShopBeanRequest'
       responses:
         '200':
           description: Updated shop-bean link
@@ -574,13 +568,7 @@ paths:
           content:
             application/json:
               schema:
-                type: object
-                required: [items]
-                properties:
-                  items:
-                    type: array
-                    items:
-                      $ref: '#/components/schemas/MenuItem'
+                $ref: '#/components/schemas/MenuItemListResponse'
     post:
       tags: [Shops, Menu Items]
       operationId: createMenuItem
@@ -634,6 +622,17 @@ paths:
                 $ref: '#/components/schemas/MenuItem'
         '409':
           $ref: '#/components/responses/ProblemConflict'
+    delete:
+      tags: [Menu Items]
+      operationId: deleteMenuItem
+      summary: Delete a menu item (creator or admin only)
+      responses:
+        '204':
+          description: Deleted
+        '403':
+          $ref: '#/components/responses/ProblemForbidden'
+        '404':
+          $ref: '#/components/responses/ProblemNotFound'
 
   /roasters:
     get:
@@ -730,6 +729,22 @@ paths:
           in: query
           schema:
             $ref: '#/components/schemas/ProcessingMethod'
+        - name: status
+          in: query
+          schema:
+            $ref: '#/components/schemas/BeanStatus'
+        - name: is_decaf
+          in: query
+          schema: { type: boolean }
+        - name: is_blend
+          in: query
+          schema: { type: boolean }
+        - name: origin_country
+          in: query
+          schema: { type: string }
+        - name: tasting_note
+          in: query
+          schema: { type: string }
         - name: q
           in: query
           schema: { type: string }
@@ -971,6 +986,22 @@ paths:
       responses:
         '204':
           description: Deleted
+
+  /visits:
+    get:
+      tags: [Visits]
+      operationId: listMyVisits
+      summary: List the authenticated caller's visit check-in diary across shops
+      parameters:
+        - $ref: '#/components/parameters/LimitParam'
+        - $ref: '#/components/parameters/CursorParam'
+      responses:
+        '200':
+          description: Paginated visits across shops
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VisitListResponse'
 
   /shops/{shopId}/visits:
     parameters:
@@ -1502,6 +1533,10 @@ components:
       type: string
       enum: [washed, natural, honey, anaerobic, co_ferment, other]
 
+    BeanStatus:
+      type: string
+      enum: [in_stock, seasonal, retired]
+
     FieldError:
       type: object
       required: [field, message]
@@ -1911,6 +1946,10 @@ components:
       required: [shop]
       properties:
         shop: { $ref: '#/components/schemas/Shop' }
+        roaster:
+          oneOf:
+            - { $ref: '#/components/schemas/Roaster' }
+            - { type: 'null' }
         review_summary: { $ref: '#/components/schemas/ShopReviewSummary' }
         my_review:
           oneOf:
@@ -1953,6 +1992,7 @@ components:
         id: { type: string }
         name: { type: string }
         city: { type: ['string', 'null'] }
+        region: { type: ['string', 'null'] }
         country_code: { type: ['string', 'null'] }
         website_url: { type: ['string', 'null'] }
         description: { type: ['string', 'null'] }
@@ -1966,9 +2006,11 @@ components:
       properties:
         name: { type: string, minLength: 1, maxLength: 200 }
         city: { type: ['string', 'null'] }
+        region: { type: ['string', 'null'] }
         country_code: { type: ['string', 'null'] }
         website_url: { type: ['string', 'null'] }
         description: { type: ['string', 'null'] }
+        change_summary: { type: ['string', 'null'] }
 
     UpdateRoasterRequest:
       type: object
@@ -1977,9 +2019,11 @@ components:
         version: { type: integer }
         name: { type: string, minLength: 1, maxLength: 200 }
         city: { type: ['string', 'null'] }
+        region: { type: ['string', 'null'] }
         country_code: { type: ['string', 'null'] }
         website_url: { type: ['string', 'null'] }
         description: { type: ['string', 'null'] }
+        change_summary: { type: ['string', 'null'] }
 
     RoasterListResponse:
       type: object
@@ -1999,6 +2043,9 @@ components:
           oneOf:
             - { $ref: '#/components/schemas/UserNote' }
             - { type: 'null' }
+        photos:
+          type: array
+          items: { $ref: '#/components/schemas/Photo' }
 
     BeanOrigin:
       type: object
@@ -2013,10 +2060,11 @@ components:
 
     Bean:
       type: object
-      required: [id, roaster_id, name, status, version, created_at, updated_at]
+      required: [id, roaster_id, name, is_blend, is_decaf, status, version, created_at, updated_at]
       properties:
         id: { type: string }
         roaster_id: { type: string }
+        roaster_name: { type: string }
         name: { type: string }
         roast_level:
           oneOf:
@@ -2031,6 +2079,8 @@ components:
             - { $ref: '#/components/schemas/ProcessingMethod' }
             - { type: 'null' }
         varietal: { type: ['string', 'null'] }
+        is_blend: { type: boolean }
+        is_decaf: { type: boolean }
         decaf_method: { type: ['string', 'null'] }
         roaster_tasting_notes:
           type: array
@@ -2039,8 +2089,8 @@ components:
           type: array
           items: { $ref: '#/components/schemas/BeanOrigin' }
         status:
-          type: string
-          enum: [in_stock, seasonal, retired]
+          $ref: '#/components/schemas/BeanStatus'
+        description: { type: ['string', 'null'] }
         version: { type: integer }
         created_at: { type: string, format: date-time }
         updated_at: { type: string, format: date-time }
@@ -2051,10 +2101,21 @@ components:
       properties:
         roaster_id: { type: string }
         name: { type: string, minLength: 1, maxLength: 200 }
-        roast_level: { $ref: '#/components/schemas/RoastLevel' }
-        roast_style: { $ref: '#/components/schemas/RoastStyle' }
-        processing_method: { $ref: '#/components/schemas/ProcessingMethod' }
+        roast_level:
+          oneOf:
+            - { $ref: '#/components/schemas/RoastLevel' }
+            - { type: 'null' }
+        roast_style:
+          oneOf:
+            - { $ref: '#/components/schemas/RoastStyle' }
+            - { type: 'null' }
+        processing_method:
+          oneOf:
+            - { $ref: '#/components/schemas/ProcessingMethod' }
+            - { type: 'null' }
         varietal: { type: ['string', 'null'] }
+        is_blend: { type: boolean, default: false }
+        is_decaf: { type: boolean, default: false }
         decaf_method: { type: ['string', 'null'] }
         roaster_tasting_notes:
           type: array
@@ -2063,20 +2124,32 @@ components:
           type: array
           items: { $ref: '#/components/schemas/BeanOrigin' }
         status:
-          type: string
-          enum: [in_stock, seasonal, retired]
-          default: in_stock
+          $ref: '#/components/schemas/BeanStatus'
+        description: { type: ['string', 'null'] }
+        change_summary: { type: ['string', 'null'] }
 
     UpdateBeanRequest:
       type: object
       required: [version]
       properties:
         version: { type: integer }
+        roaster_id: { type: string }
         name: { type: string, minLength: 1, maxLength: 200 }
-        roast_level: { $ref: '#/components/schemas/RoastLevel' }
-        roast_style: { $ref: '#/components/schemas/RoastStyle' }
-        processing_method: { $ref: '#/components/schemas/ProcessingMethod' }
+        roast_level:
+          oneOf:
+            - { $ref: '#/components/schemas/RoastLevel' }
+            - { type: 'null' }
+        roast_style:
+          oneOf:
+            - { $ref: '#/components/schemas/RoastStyle' }
+            - { type: 'null' }
+        processing_method:
+          oneOf:
+            - { $ref: '#/components/schemas/ProcessingMethod' }
+            - { type: 'null' }
         varietal: { type: ['string', 'null'] }
+        is_blend: { type: boolean }
+        is_decaf: { type: boolean }
         decaf_method: { type: ['string', 'null'] }
         roaster_tasting_notes:
           type: array
@@ -2085,8 +2158,9 @@ components:
           type: array
           items: { $ref: '#/components/schemas/BeanOrigin' }
         status:
-          type: string
-          enum: [in_stock, seasonal, retired]
+          $ref: '#/components/schemas/BeanStatus'
+        description: { type: ['string', 'null'] }
+        change_summary: { type: ['string', 'null'] }
 
     BeanListResponse:
       type: object
@@ -2104,6 +2178,10 @@ components:
         review_count: { type: integer }
         overall_rating: { $ref: '#/components/schemas/CoarseCounts' }
         would_buy_again: { $ref: '#/components/schemas/BinaryCounts' }
+        sensory_acidity: { $ref: '#/components/schemas/CoarseCounts' }
+        sensory_sweetness: { $ref: '#/components/schemas/CoarseCounts' }
+        sensory_body: { $ref: '#/components/schemas/CoarseCounts' }
+        sensory_clarity: { $ref: '#/components/schemas/CoarseCounts' }
 
     BeanDetailResponse:
       type: object
@@ -2120,6 +2198,12 @@ components:
           oneOf:
             - { $ref: '#/components/schemas/UserNote' }
             - { type: 'null' }
+        photos:
+          type: array
+          items: { $ref: '#/components/schemas/Photo' }
+        shops:
+          type: array
+          items: { $ref: '#/components/schemas/ShopBean' }
 
     ShopBean:
       type: object
@@ -2134,10 +2218,33 @@ components:
         bag_price_cents: { type: ['integer', 'null'] }
         currency: { type: ['string', 'null'] }
         last_confirmed_at: { type: ['string', 'null'], format: date-time }
+        bean: { $ref: '#/components/schemas/Bean' }
+        shop_name: { type: string }
+        shop_city: { type: ['string', 'null'] }
+
+    ShopBeanListResponse:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/ShopBean' }
 
     UpsertShopBeanRequest:
       type: object
       required: [bean_id, availability]
+      properties:
+        bean_id: { type: string }
+        availability:
+          type: string
+          enum: [on_bar, retail_bag, both, past]
+        bag_size_grams: { type: ['integer', 'null'] }
+        bag_price_cents: { type: ['integer', 'null'] }
+        currency: { type: ['string', 'null'] }
+
+    UpdateShopBeanRequest:
+      type: object
+      required: [availability]
       properties:
         bean_id: { type: string }
         availability:
@@ -2154,6 +2261,7 @@ components:
         id: { type: string }
         shop_id: { type: string }
         bean_id: { type: ['string', 'null'] }
+        bean_name: { type: ['string', 'null'] }
         category: { type: string }
         name: { type: string }
         description: { type: ['string', 'null'] }
@@ -2165,6 +2273,30 @@ components:
         version: { type: integer }
         created_at: { type: string, format: date-time }
         updated_at: { type: string, format: date-time }
+
+    MenuItemReviewSummary:
+      type: object
+      required: [review_count]
+      properties:
+        review_count: { type: integer }
+        rating: { $ref: '#/components/schemas/CoarseCounts' }
+        would_order_again: { $ref: '#/components/schemas/BinaryCounts' }
+
+    MenuItemListResponse:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/MenuItem' }
+        review_summaries:
+          type: object
+          additionalProperties:
+            $ref: '#/components/schemas/MenuItemReviewSummary'
+        my_reviews:
+          type: object
+          additionalProperties:
+            $ref: '#/components/schemas/MenuItemReview'
 
     CreateMenuItemRequest:
       type: object
@@ -2180,6 +2312,7 @@ components:
           type: string
           enum: [permanent, seasonal, discontinued]
           default: permanent
+        change_summary: { type: ['string', 'null'] }
 
     UpdateMenuItemRequest:
       type: object
@@ -2195,12 +2328,14 @@ components:
         availability:
           type: string
           enum: [permanent, seasonal, discontinued]
+        change_summary: { type: ['string', 'null'] }
 
     MenuItemDetailResponse:
       type: object
       required: [menu_item]
       properties:
         menu_item: { $ref: '#/components/schemas/MenuItem' }
+        review_summary: { $ref: '#/components/schemas/MenuItemReviewSummary' }
         my_review:
           oneOf:
             - { $ref: '#/components/schemas/MenuItemReview' }
@@ -2209,6 +2344,9 @@ components:
           oneOf:
             - { $ref: '#/components/schemas/UserNote' }
             - { type: 'null' }
+        photos:
+          type: array
+          items: { $ref: '#/components/schemas/Photo' }
 
     ShopReview:
       type: object
@@ -2287,6 +2425,8 @@ components:
           items: { type: string }
         brew_method: { type: ['string', 'null'] }
         recipe_notes: { type: ['string', 'null'] }
+        purchased_at_shop_id: { type: ['string', 'null'] }
+        roast_date: { type: ['string', 'null'] }
         body: { type: ['string', 'null'] }
         version: { type: integer }
         created_at: { type: string, format: date-time }
@@ -2307,6 +2447,8 @@ components:
           items: { type: string }
         brew_method: { type: ['string', 'null'] }
         recipe_notes: { type: ['string', 'null'] }
+        purchased_at_shop_id: { type: ['string', 'null'] }
+        roast_date: { type: ['string', 'null'] }
         body: { type: ['string', 'null'] }
 
     BeanReviewListResponse:
@@ -2356,6 +2498,8 @@ components:
       properties:
         id: { type: string }
         shop_id: { type: string }
+        shop_name: { type: string }
+        shop_timezone: { type: ['string', 'null'] }
         user_id: { type: string }
         visited_at: { type: string, format: date-time }
         stay_duration:

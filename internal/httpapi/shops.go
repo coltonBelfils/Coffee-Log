@@ -89,6 +89,7 @@ type shopHoursResponse struct {
 
 type shopDetailResponse struct {
 	Shop          *store.Shop             `json:"shop"`
+	Roaster       *store.Roaster          `json:"roaster"`
 	ReviewSummary store.ShopReviewSummary `json:"review_summary"`
 	MyReview      *store.ShopReview       `json:"my_review"`
 	MyNote        any                     `json:"my_note"`
@@ -209,18 +210,15 @@ func (s *Server) handleGetShopDetail(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	photos := make([]photoResponse, 0)
-	if s.photos != nil {
-		stored, err := s.photos.ListPhotosByTarget(r.Context(), "shop", shop.ID)
-		if err != nil {
-			s.logger.Error("load shop photos failed", "error", err)
-		} else {
-			for i := range stored {
-				if stored[i].Visibility == "private" && stored[i].UploadedBy != user.ID {
-					continue
-				}
-				photos = append(photos, toPhotoResponse(&stored[i]))
-			}
+	photos := s.listVisiblePhotos(r.Context(), "shop", shop.ID, user.ID)
+
+	var roaster *store.Roaster
+	if shop.RoasterID != nil && s.catalog != nil {
+		loaded, err := s.catalog.GetRoaster(r.Context(), *shop.RoasterID)
+		if err == nil {
+			roaster = loaded
+		} else if !errors.Is(err, store.ErrNotFound) {
+			s.logger.Error("load shop roaster failed", "error", err)
 		}
 	}
 
@@ -243,6 +241,7 @@ func (s *Server) handleGetShopDetail(w http.ResponseWriter, r *http.Request) {
 
 	WriteJSON(w, http.StatusOK, shopDetailResponse{
 		Shop:          shop,
+		Roaster:       roaster,
 		ReviewSummary: reviewSummary,
 		MyReview:      myReview,
 		MyNote:        nil,

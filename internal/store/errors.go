@@ -7,6 +7,8 @@ var (
 	ErrNotFound = errors.New("not found")
 	// ErrConflict is returned on uniqueness or optimistic concurrency conflicts.
 	ErrConflict = errors.New("conflict")
+	// ErrInvalidRef is returned when a referenced foreign entity does not exist.
+	ErrInvalidRef = errors.New("invalid reference")
 	// ErrBootstrapClosed is returned when attempting initial admin bootstrap after a user exists.
 	ErrBootstrapClosed = errors.New("bootstrap is already closed")
 	// ErrInvalidInvite is returned when an invite code is missing, revoked, expired, or exhausted.

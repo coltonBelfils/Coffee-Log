@@ -168,16 +168,14 @@ func sanitizeFTSQuery(raw string) string {
 	return strings.Join(tokens, " ")
 }
 
-func insertShopRevision(ctx context.Context, tx *sql.Tx, shop *store.Shop, actorID string, changeSummary *string) error {
+func insertEntityRevision(ctx context.Context, tx *sql.Tx, entityType, entityID string, version int, actorID string, changeSummary *string, snapshotObj any, createdAt time.Time) error {
 	revID, err := id.New()
 	if err != nil {
 		return err
 	}
-	snapCopy := *shop
-	snapCopy.OpenNow = nil
-	snapshot, err := json.Marshal(snapCopy)
+	snapshot, err := json.Marshal(snapshotObj)
 	if err != nil {
-		return fmt.Errorf("marshal shop revision snapshot: %w", err)
+		return fmt.Errorf("marshal %s revision snapshot: %w", entityType, err)
 	}
 	var changedBy sql.NullString
 	if actorID != "" {
@@ -185,12 +183,18 @@ func insertShopRevision(ctx context.Context, tx *sql.Tx, shop *store.Shop, actor
 	}
 	_, err = tx.ExecContext(ctx, `
 		INSERT INTO entity_revisions (id, entity_type, entity_id, version, changed_by, change_summary, snapshot_json, created_at)
-		VALUES (?, 'shop', ?, ?, ?, ?, ?, ?)
-	`, revID, shop.ID, shop.Version, changedBy, nullStr(changeSummary), string(snapshot), formatTime(shop.UpdatedAt))
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+	`, revID, entityType, entityID, version, changedBy, nullStr(changeSummary), string(snapshot), formatTime(createdAt))
 	if err != nil {
-		return fmt.Errorf("insert shop revision: %w", err)
+		return fmt.Errorf("insert %s revision: %w", entityType, err)
 	}
 	return nil
+}
+
+func insertShopRevision(ctx context.Context, tx *sql.Tx, shop *store.Shop, actorID string, changeSummary *string) error {
+	snapCopy := *shop
+	snapCopy.OpenNow = nil
+	return insertEntityRevision(ctx, tx, "shop", shop.ID, shop.Version, actorID, changeSummary, snapCopy, shop.UpdatedAt)
 }
 
 const selectShopColumns = `

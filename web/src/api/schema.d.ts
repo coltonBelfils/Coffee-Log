@@ -416,7 +416,8 @@ export interface paths {
         get: operations["getMenuItem"];
         put?: never;
         post?: never;
-        delete?: never;
+        /** Delete a menu item (creator or admin only) */
+        delete: operations["deleteMenuItem"];
         options?: never;
         head?: never;
         /** Update canonical facts for a menu item */
@@ -623,6 +624,23 @@ export interface paths {
         post?: never;
         /** Delete the caller's menu item review */
         delete: operations["deleteMyMenuItemReview"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/visits": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List the authenticated caller's visit check-in diary across shops */
+        get: operations["listMyVisits"];
+        put?: never;
+        post?: never;
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -916,6 +934,8 @@ export interface components {
         RoastStyle: "filter" | "espresso" | "omni";
         /** @enum {string} */
         ProcessingMethod: "washed" | "natural" | "honey" | "anaerobic" | "co_ferment" | "other";
+        /** @enum {string} */
+        BeanStatus: "in_stock" | "seasonal" | "retired";
         FieldError: {
             field: string;
             message: string;
@@ -1214,6 +1234,7 @@ export interface components {
         };
         ShopDetailResponse: {
             shop: components["schemas"]["Shop"];
+            roaster?: components["schemas"]["Roaster"] | null;
             review_summary?: components["schemas"]["ShopReviewSummary"];
             my_review?: components["schemas"]["ShopReview"] | null;
             my_note?: components["schemas"]["UserNote"] | null;
@@ -1240,6 +1261,7 @@ export interface components {
             id: string;
             name: string;
             city?: string | null;
+            region?: string | null;
             country_code?: string | null;
             website_url?: string | null;
             description?: string | null;
@@ -1252,17 +1274,21 @@ export interface components {
         CreateRoasterRequest: {
             name: string;
             city?: string | null;
+            region?: string | null;
             country_code?: string | null;
             website_url?: string | null;
             description?: string | null;
+            change_summary?: string | null;
         };
         UpdateRoasterRequest: {
             version: number;
             name?: string;
             city?: string | null;
+            region?: string | null;
             country_code?: string | null;
             website_url?: string | null;
             description?: string | null;
+            change_summary?: string | null;
         };
         RoasterListResponse: {
             items: components["schemas"]["Roaster"][];
@@ -1271,6 +1297,7 @@ export interface components {
         RoasterDetailResponse: {
             roaster: components["schemas"]["Roaster"];
             my_note?: components["schemas"]["UserNote"] | null;
+            photos?: components["schemas"]["Photo"][];
         };
         BeanOrigin: {
             country: string;
@@ -1283,16 +1310,19 @@ export interface components {
         Bean: {
             id: string;
             roaster_id: string;
+            roaster_name?: string;
             name: string;
             roast_level?: components["schemas"]["RoastLevel"] | null;
             roast_style?: components["schemas"]["RoastStyle"] | null;
             processing_method?: components["schemas"]["ProcessingMethod"] | null;
             varietal?: string | null;
+            is_blend: boolean;
+            is_decaf: boolean;
             decaf_method?: string | null;
             roaster_tasting_notes?: string[];
             origins?: components["schemas"]["BeanOrigin"][];
-            /** @enum {string} */
-            status: "in_stock" | "seasonal" | "retired";
+            status: components["schemas"]["BeanStatus"];
+            description?: string | null;
             version: number;
             /** Format: date-time */
             created_at: string;
@@ -1302,31 +1332,37 @@ export interface components {
         CreateBeanRequest: {
             roaster_id: string;
             name: string;
-            roast_level?: components["schemas"]["RoastLevel"];
-            roast_style?: components["schemas"]["RoastStyle"];
-            processing_method?: components["schemas"]["ProcessingMethod"];
+            roast_level?: components["schemas"]["RoastLevel"] | null;
+            roast_style?: components["schemas"]["RoastStyle"] | null;
+            processing_method?: components["schemas"]["ProcessingMethod"] | null;
             varietal?: string | null;
+            /** @default false */
+            is_blend: boolean;
+            /** @default false */
+            is_decaf: boolean;
             decaf_method?: string | null;
             roaster_tasting_notes?: string[];
             origins?: components["schemas"]["BeanOrigin"][];
-            /**
-             * @default in_stock
-             * @enum {string}
-             */
-            status: "in_stock" | "seasonal" | "retired";
+            status?: components["schemas"]["BeanStatus"];
+            description?: string | null;
+            change_summary?: string | null;
         };
         UpdateBeanRequest: {
             version: number;
+            roaster_id?: string;
             name?: string;
-            roast_level?: components["schemas"]["RoastLevel"];
-            roast_style?: components["schemas"]["RoastStyle"];
-            processing_method?: components["schemas"]["ProcessingMethod"];
+            roast_level?: components["schemas"]["RoastLevel"] | null;
+            roast_style?: components["schemas"]["RoastStyle"] | null;
+            processing_method?: components["schemas"]["ProcessingMethod"] | null;
             varietal?: string | null;
+            is_blend?: boolean;
+            is_decaf?: boolean;
             decaf_method?: string | null;
             roaster_tasting_notes?: string[];
             origins?: components["schemas"]["BeanOrigin"][];
-            /** @enum {string} */
-            status?: "in_stock" | "seasonal" | "retired";
+            status?: components["schemas"]["BeanStatus"];
+            description?: string | null;
+            change_summary?: string | null;
         };
         BeanListResponse: {
             items: components["schemas"]["Bean"][];
@@ -1336,6 +1372,10 @@ export interface components {
             review_count: number;
             overall_rating?: components["schemas"]["CoarseCounts"];
             would_buy_again?: components["schemas"]["BinaryCounts"];
+            sensory_acidity?: components["schemas"]["CoarseCounts"];
+            sensory_sweetness?: components["schemas"]["CoarseCounts"];
+            sensory_body?: components["schemas"]["CoarseCounts"];
+            sensory_clarity?: components["schemas"]["CoarseCounts"];
         };
         BeanDetailResponse: {
             bean: components["schemas"]["Bean"];
@@ -1343,6 +1383,8 @@ export interface components {
             review_summary?: components["schemas"]["BeanReviewSummary"];
             my_review?: components["schemas"]["BeanReview"] | null;
             my_note?: components["schemas"]["UserNote"] | null;
+            photos?: components["schemas"]["Photo"][];
+            shops?: components["schemas"]["ShopBean"][];
         };
         ShopBean: {
             shop_id: string;
@@ -1354,9 +1396,23 @@ export interface components {
             currency?: string | null;
             /** Format: date-time */
             last_confirmed_at?: string | null;
+            bean?: components["schemas"]["Bean"];
+            shop_name?: string;
+            shop_city?: string | null;
+        };
+        ShopBeanListResponse: {
+            items: components["schemas"]["ShopBean"][];
         };
         UpsertShopBeanRequest: {
             bean_id: string;
+            /** @enum {string} */
+            availability: "on_bar" | "retail_bag" | "both" | "past";
+            bag_size_grams?: number | null;
+            bag_price_cents?: number | null;
+            currency?: string | null;
+        };
+        UpdateShopBeanRequest: {
+            bean_id?: string;
             /** @enum {string} */
             availability: "on_bar" | "retail_bag" | "both" | "past";
             bag_size_grams?: number | null;
@@ -1367,6 +1423,7 @@ export interface components {
             id: string;
             shop_id: string;
             bean_id?: string | null;
+            bean_name?: string | null;
             category: string;
             name: string;
             description?: string | null;
@@ -1379,6 +1436,20 @@ export interface components {
             created_at: string;
             /** Format: date-time */
             updated_at: string;
+        };
+        MenuItemReviewSummary: {
+            review_count: number;
+            rating?: components["schemas"]["CoarseCounts"];
+            would_order_again?: components["schemas"]["BinaryCounts"];
+        };
+        MenuItemListResponse: {
+            items: components["schemas"]["MenuItem"][];
+            review_summaries?: {
+                [key: string]: components["schemas"]["MenuItemReviewSummary"];
+            };
+            my_reviews?: {
+                [key: string]: components["schemas"]["MenuItemReview"];
+            };
         };
         CreateMenuItemRequest: {
             bean_id?: string | null;
@@ -1392,6 +1463,7 @@ export interface components {
              * @enum {string}
              */
             availability: "permanent" | "seasonal" | "discontinued";
+            change_summary?: string | null;
         };
         UpdateMenuItemRequest: {
             version: number;
@@ -1403,11 +1475,14 @@ export interface components {
             currency?: string | null;
             /** @enum {string} */
             availability?: "permanent" | "seasonal" | "discontinued";
+            change_summary?: string | null;
         };
         MenuItemDetailResponse: {
             menu_item: components["schemas"]["MenuItem"];
+            review_summary?: components["schemas"]["MenuItemReviewSummary"];
             my_review?: components["schemas"]["MenuItemReview"] | null;
             my_note?: components["schemas"]["UserNote"] | null;
+            photos?: components["schemas"]["Photo"][];
         };
         ShopReview: {
             id: string;
@@ -1473,6 +1548,8 @@ export interface components {
             personal_tasting_notes?: string[];
             brew_method?: string | null;
             recipe_notes?: string | null;
+            purchased_at_shop_id?: string | null;
+            roast_date?: string | null;
             body?: string | null;
             version: number;
             /** Format: date-time */
@@ -1491,6 +1568,8 @@ export interface components {
             personal_tasting_notes?: string[];
             brew_method?: string | null;
             recipe_notes?: string | null;
+            purchased_at_shop_id?: string | null;
+            roast_date?: string | null;
             body?: string | null;
         };
         BeanReviewListResponse: {
@@ -1524,6 +1603,8 @@ export interface components {
         Visit: {
             id: string;
             shop_id: string;
+            shop_name?: string;
+            shop_timezone?: string | null;
             user_id: string;
             /** Format: date-time */
             visited_at: string;
@@ -2317,9 +2398,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        items: components["schemas"]["ShopBean"][];
-                    };
+                    "application/json": components["schemas"]["ShopBeanListResponse"];
                 };
             };
         };
@@ -2362,7 +2441,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["UpsertShopBeanRequest"];
+                "application/json": components["schemas"]["UpdateShopBeanRequest"];
             };
         };
         responses: {
@@ -2415,9 +2494,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        items: components["schemas"]["MenuItem"][];
-                    };
+                    "application/json": components["schemas"]["MenuItemListResponse"];
                 };
             };
         };
@@ -2468,6 +2545,28 @@ export interface operations {
                     "application/json": components["schemas"]["MenuItemDetailResponse"];
                 };
             };
+            404: components["responses"]["ProblemNotFound"];
+        };
+    };
+    deleteMenuItem: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                itemId: components["parameters"]["ItemIdParam"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            403: components["responses"]["ProblemForbidden"];
             404: components["responses"]["ProblemNotFound"];
         };
     };
@@ -2605,6 +2704,11 @@ export interface operations {
                 roast_level?: components["schemas"]["RoastLevel"];
                 roast_style?: components["schemas"]["RoastStyle"];
                 processing_method?: components["schemas"]["ProcessingMethod"];
+                status?: components["schemas"]["BeanStatus"];
+                is_decaf?: boolean;
+                is_blend?: boolean;
+                origin_country?: string;
+                tasting_note?: string;
                 q?: string;
             };
             header?: never;
@@ -2979,6 +3083,29 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    listMyVisits: {
+        parameters: {
+            query?: {
+                limit?: components["parameters"]["LimitParam"];
+                cursor?: components["parameters"]["CursorParam"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Paginated visits across shops */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VisitListResponse"];
+                };
             };
         };
     };
