@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"log/slog"
 	"os"
+	"strconv"
 	"strings"
 )
 
@@ -15,16 +16,19 @@ const (
 	DefaultAppName  = "Coffee Log"
 	DefaultEnv      = "development"
 	DefaultLogLevel = "info"
+	MinSecretLength = 32
 )
 
 // Config holds runtime configuration loaded from environment variables.
 type Config struct {
-	Addr     string
-	DBPath   string
-	BlobDir  string
-	AppName  string
-	Env      string
-	LogLevel string
+	Addr         string
+	DBPath       string
+	BlobDir      string
+	AppName      string
+	Env          string
+	LogLevel     string
+	TokenSecret  string
+	CookieSecure bool
 }
 
 // Load reads configuration from COFFEELOG_* environment variables and validates it.
@@ -33,13 +37,24 @@ func Load() (Config, error) {
 }
 
 func loadFrom(lookup func(string) (string, bool)) (Config, error) {
+	env := strings.ToLower(envOrDefault(lookup, "COFFEELOG_ENV", DefaultEnv))
+	cookieSecure := env == "production"
+	if raw, ok := lookup("COFFEELOG_COOKIE_SECURE"); ok && strings.TrimSpace(raw) != "" {
+		parsed, err := strconv.ParseBool(strings.TrimSpace(raw))
+		if err != nil {
+			return Config{}, fmt.Errorf("invalid COFFEELOG_COOKIE_SECURE %q: %w", raw, err)
+		}
+		cookieSecure = parsed
+	}
 	cfg := Config{
-		Addr:     envOrDefault(lookup, "COFFEELOG_ADDR", DefaultAddr),
-		DBPath:   envOrDefault(lookup, "COFFEELOG_DB_PATH", DefaultDBPath),
-		BlobDir:  envOrDefault(lookup, "COFFEELOG_BLOB_DIR", DefaultBlobDir),
-		AppName:  envOrDefault(lookup, "COFFEELOG_APP_NAME", DefaultAppName),
-		Env:      strings.ToLower(envOrDefault(lookup, "COFFEELOG_ENV", DefaultEnv)),
-		LogLevel: strings.ToLower(envOrDefault(lookup, "COFFEELOG_LOG_LEVEL", DefaultLogLevel)),
+		Addr:         envOrDefault(lookup, "COFFEELOG_ADDR", DefaultAddr),
+		DBPath:       envOrDefault(lookup, "COFFEELOG_DB_PATH", DefaultDBPath),
+		BlobDir:      envOrDefault(lookup, "COFFEELOG_BLOB_DIR", DefaultBlobDir),
+		AppName:      envOrDefault(lookup, "COFFEELOG_APP_NAME", DefaultAppName),
+		Env:          env,
+		LogLevel:     strings.ToLower(envOrDefault(lookup, "COFFEELOG_LOG_LEVEL", DefaultLogLevel)),
+		TokenSecret:  envOrDefault(lookup, "COFFEELOG_TOKEN_SECRET", ""),
+		CookieSecure: cookieSecure,
 	}
 	if err := cfg.Validate(); err != nil {
 		return Config{}, err
@@ -78,6 +93,12 @@ func (c Config) Validate() error {
 	case "development", "production":
 	default:
 		errs = append(errs, fmt.Errorf("invalid COFFEELOG_ENV %q (must be development or production)", c.Env))
+	}
+	if c.Env == "production" && len(c.TokenSecret) < MinSecretLength {
+		errs = append(errs, fmt.Errorf("COFFEELOG_TOKEN_SECRET must be at least %d characters in production", MinSecretLength))
+	}
+	if c.TokenSecret != "" && len(c.TokenSecret) < MinSecretLength {
+		errs = append(errs, fmt.Errorf("COFFEELOG_TOKEN_SECRET must be at least %d characters when set", MinSecretLength))
 	}
 	if _, err := ParseLogLevel(c.LogLevel); err != nil {
 		errs = append(errs, err)

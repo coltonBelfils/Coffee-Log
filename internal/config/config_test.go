@@ -33,12 +33,13 @@ func TestLoadDefaults(t *testing.T) {
 
 func TestLoadOverridesAndNormalization(t *testing.T) {
 	env := map[string]string{
-		"COFFEELOG_ADDR":      "127.0.0.1:9090",
-		"COFFEELOG_DB_PATH":   "/var/lib/coffeelog/app.db",
-		"COFFEELOG_BLOB_DIR":  "/var/lib/coffeelog/blobs",
-		"COFFEELOG_APP_NAME":  "My Coffee Notes",
-		"COFFEELOG_ENV":       " PRODUCTION ",
-		"COFFEELOG_LOG_LEVEL": "DEBUG",
+		"COFFEELOG_ADDR":         "127.0.0.1:9090",
+		"COFFEELOG_DB_PATH":      "/var/lib/coffeelog/app.db",
+		"COFFEELOG_BLOB_DIR":     "/var/lib/coffeelog/blobs",
+		"COFFEELOG_APP_NAME":     "My Coffee Notes",
+		"COFFEELOG_ENV":          " PRODUCTION ",
+		"COFFEELOG_LOG_LEVEL":    "DEBUG",
+		"COFFEELOG_TOKEN_SECRET": "0123456789abcdef0123456789abcdef",
 	}
 	cfg, err := loadFrom(func(k string) (string, bool) {
 		v, ok := env[k]
@@ -65,6 +66,59 @@ func TestLoadOverridesAndNormalization(t *testing.T) {
 	if cfg.LogLevel != "debug" {
 		t.Errorf("LogLevel = %q, want debug", cfg.LogLevel)
 	}
+	if !cfg.CookieSecure {
+		t.Errorf("CookieSecure = false, want true in production")
+	}
+	if cfg.TokenSecret != "0123456789abcdef0123456789abcdef" {
+		t.Errorf("unexpected TokenSecret: %q", cfg.TokenSecret)
+	}
+}
+
+func TestCookieSecureOverrideAndSecretValidation(t *testing.T) {
+	cfg, err := loadFrom(func(k string) (string, bool) {
+		switch k {
+		case "COFFEELOG_ENV":
+			return "production", true
+		case "COFFEELOG_TOKEN_SECRET":
+			return "0123456789abcdef0123456789abcdef", true
+		case "COFFEELOG_COOKIE_SECURE":
+			return "false", true
+		}
+		return "", false
+	})
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if cfg.CookieSecure {
+		t.Errorf("CookieSecure = true, want false when explicitly overridden")
+	}
+
+	if _, err := loadFrom(func(k string) (string, bool) {
+		if k == "COFFEELOG_ENV" {
+			return "production", true
+		}
+		return "", false
+	}); err == nil {
+		t.Fatal("expected error when COFFEELOG_TOKEN_SECRET missing in production")
+	}
+
+	if _, err := loadFrom(func(k string) (string, bool) {
+		if k == "COFFEELOG_TOKEN_SECRET" {
+			return "too-short", true
+		}
+		return "", false
+	}); err == nil {
+		t.Fatal("expected error when COFFEELOG_TOKEN_SECRET is too short")
+	}
+
+	if _, err := loadFrom(func(k string) (string, bool) {
+		if k == "COFFEELOG_COOKIE_SECURE" {
+			return "not-a-bool", true
+		}
+		return "", false
+	}); err == nil {
+		t.Fatal("expected error for invalid COFFEELOG_COOKIE_SECURE")
+	}
 }
 
 func TestLoadBlankFallsBackToDefaults(t *testing.T) {
@@ -89,6 +143,7 @@ func TestValidateErrors(t *testing.T) {
 		{"empty app name", func(c *Config) { c.AppName = "" }, "COFFEELOG_APP_NAME"},
 		{"bad env", func(c *Config) { c.Env = "staging" }, "COFFEELOG_ENV"},
 		{"bad log level", func(c *Config) { c.LogLevel = "trace" }, "COFFEELOG_LOG_LEVEL"},
+		{"short token secret", func(c *Config) { c.TokenSecret = "short" }, "COFFEELOG_TOKEN_SECRET"},
 	}
 
 	for _, tc := range cases {

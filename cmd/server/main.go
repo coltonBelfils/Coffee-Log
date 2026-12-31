@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"crypto/rand"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -11,6 +12,7 @@ import (
 	"syscall"
 	"time"
 
+	"coffeelog/internal/auth"
 	"coffeelog/internal/config"
 	"coffeelog/internal/httpapi"
 	"coffeelog/internal/store/sqlite"
@@ -54,10 +56,29 @@ func run(ctx context.Context) error {
 	}
 	logger.Info("database migrations complete", "applied", applied)
 
+	tokenSecret := []byte(cfg.TokenSecret)
+	if len(tokenSecret) == 0 {
+		tokenSecret = make([]byte, 32)
+		if _, err := rand.Read(tokenSecret); err != nil {
+			return fmt.Errorf("generate ephemeral token secret: %w", err)
+		}
+		logger.Warn("COFFEELOG_TOKEN_SECRET is unset; using ephemeral development secret")
+	}
+
+	authSvc, err := auth.NewService(auth.Options{
+		Store:       sqlite.NewAuthStore(db),
+		TokenSecret: tokenSecret,
+	})
+	if err != nil {
+		return fmt.Errorf("init auth service: %w", err)
+	}
+
 	router := httpapi.NewRouter(httpapi.Dependencies{
-		AppName: cfg.AppName,
-		DB:      db,
-		Logger:  logger,
+		AppName:      cfg.AppName,
+		DB:           db,
+		Auth:         authSvc,
+		CookieSecure: cfg.CookieSecure,
+		Logger:       logger,
 	})
 
 	srv := &http.Server{

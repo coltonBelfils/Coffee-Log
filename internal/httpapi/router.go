@@ -5,20 +5,26 @@ import (
 	"net/http"
 	"runtime/debug"
 	"time"
+
+	"coffeelog/internal/auth"
 )
 
 // Dependencies supplies collaborators for the HTTP router.
 type Dependencies struct {
-	AppName string
-	DB      Pinger
-	Logger  *slog.Logger
+	AppName      string
+	DB           Pinger
+	Auth         *auth.Service
+	CookieSecure bool
+	Logger       *slog.Logger
 }
 
 // Server owns the HTTP handler dependencies.
 type Server struct {
-	appName string
-	db      Pinger
-	logger  *slog.Logger
+	appName      string
+	db           Pinger
+	auth         *auth.Service
+	cookieSecure bool
+	logger       *slog.Logger
 }
 
 // NewRouter constructs the /api/v1 HTTP handler with logging and panic recovery.
@@ -28,13 +34,28 @@ func NewRouter(deps Dependencies) http.Handler {
 		logger = slog.Default()
 	}
 	s := &Server{
-		appName: deps.AppName,
-		db:      deps.DB,
-		logger:  logger,
+		appName:      deps.AppName,
+		db:           deps.DB,
+		auth:         deps.Auth,
+		cookieSecure: deps.CookieSecure,
+		logger:       logger,
 	}
 
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /api/v1/health", s.handleHealth)
+
+	if s.auth != nil {
+		mux.HandleFunc("GET /api/v1/auth/status", s.handleAuthStatus)
+		mux.HandleFunc("POST /api/v1/auth/bootstrap", s.handleBootstrap)
+		mux.HandleFunc("POST /api/v1/auth/login", s.handleLogin)
+		mux.HandleFunc("POST /api/v1/auth/logout", s.handleLogout)
+		mux.HandleFunc("POST /api/v1/auth/refresh", s.handleRefreshToken)
+		mux.HandleFunc("POST /api/v1/auth/register", s.handleRegister)
+		mux.HandleFunc("GET /api/v1/auth/me", s.requireAuth(s.handleMe))
+		mux.HandleFunc("GET /api/v1/auth/invites", s.requireAdmin(s.handleListInvites))
+		mux.HandleFunc("POST /api/v1/auth/invites", s.requireAdmin(s.handleCreateInvite))
+	}
+
 	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
 		WriteProblem(w, Problem{
 			Type:   "https://coffeelog.local/problems/not-found",
