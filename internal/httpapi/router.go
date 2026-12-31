@@ -22,6 +22,7 @@ type Dependencies struct {
 	Passkeys     *auth.PasskeyService
 	Shops        *service.ShopService
 	Catalog      *service.CatalogService
+	Menu         store.MenuStore
 	Reviews      store.ReviewStore
 	Search       store.SearchStore
 	Places       *places.Registry
@@ -40,6 +41,7 @@ type Server struct {
 	passkeys     *auth.PasskeyService
 	shops        *service.ShopService
 	catalog      *service.CatalogService
+	menu         store.MenuStore
 	reviews      store.ReviewStore
 	search       store.SearchStore
 	places       *places.Registry
@@ -62,6 +64,7 @@ func NewRouter(deps Dependencies) http.Handler {
 		passkeys:     deps.Passkeys,
 		shops:        deps.Shops,
 		catalog:      deps.Catalog,
+		menu:         deps.Menu,
 		reviews:      deps.Reviews,
 		search:       deps.Search,
 		places:       deps.Places,
@@ -122,11 +125,29 @@ func NewRouter(deps Dependencies) http.Handler {
 		mux.HandleFunc("DELETE /api/v1/shops/{shopId}/beans/{beanId}", s.requireAuth(s.handleRemoveShopBean))
 	}
 
+	if s.menu != nil {
+		mux.HandleFunc("GET /api/v1/shops/{shopId}/menu-items", s.requireAuth(s.handleListShopMenuItems))
+		mux.HandleFunc("POST /api/v1/shops/{shopId}/menu-items", s.requireAuth(s.handleCreateMenuItem))
+		mux.HandleFunc("GET /api/v1/menu-items/{itemId}", s.requireAuth(s.handleGetMenuItem))
+		mux.HandleFunc("PATCH /api/v1/menu-items/{itemId}", s.requireAuth(s.handleUpdateMenuItem))
+		mux.HandleFunc("DELETE /api/v1/menu-items/{itemId}", s.requireAuth(s.handleDeleteMenuItem))
+	}
+
 	if s.reviews != nil {
 		mux.HandleFunc("GET /api/v1/shops/{shopId}/reviews", s.requireAuth(s.handleListShopReviews))
 		mux.HandleFunc("GET /api/v1/shops/{shopId}/reviews/me", s.requireAuth(s.handleGetMyShopReview))
 		mux.HandleFunc("PUT /api/v1/shops/{shopId}/reviews/me", s.requireAuth(s.handleUpsertMyShopReview))
 		mux.HandleFunc("DELETE /api/v1/shops/{shopId}/reviews/me", s.requireAuth(s.handleDeleteMyShopReview))
+
+		mux.HandleFunc("GET /api/v1/beans/{beanId}/reviews", s.requireAuth(s.handleListBeanReviews))
+		mux.HandleFunc("GET /api/v1/beans/{beanId}/reviews/me", s.requireAuth(s.handleGetMyBeanReview))
+		mux.HandleFunc("PUT /api/v1/beans/{beanId}/reviews/me", s.requireAuth(s.handleUpsertMyBeanReview))
+		mux.HandleFunc("DELETE /api/v1/beans/{beanId}/reviews/me", s.requireAuth(s.handleDeleteMyBeanReview))
+
+		mux.HandleFunc("GET /api/v1/menu-items/{itemId}/reviews", s.requireAuth(s.handleListMenuItemReviews))
+		mux.HandleFunc("GET /api/v1/menu-items/{itemId}/reviews/me", s.requireAuth(s.handleGetMyMenuItemReview))
+		mux.HandleFunc("PUT /api/v1/menu-items/{itemId}/reviews/me", s.requireAuth(s.handleUpsertMyMenuItemReview))
+		mux.HandleFunc("DELETE /api/v1/menu-items/{itemId}/reviews/me", s.requireAuth(s.handleDeleteMyMenuItemReview))
 	}
 
 	if s.search != nil {

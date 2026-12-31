@@ -130,6 +130,7 @@ func run(ctx context.Context) error {
 		Passkeys:     passkeySvc,
 		Shops:        service.NewShopService(sqlite.NewShopStore(db), nil),
 		Catalog:      service.NewCatalogService(sqlite.NewCatalogStore(db), nil),
+		Menu:         sqlite.NewMenuStore(db),
 		Reviews:      sqlite.NewReviewStore(db),
 		Search:       sqlite.NewSearchStore(db),
 		Places:       placeRegistry,

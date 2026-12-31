@@ -106,11 +106,80 @@ func DecodeShopReviewCursor(raw string) (*ShopReviewCursor, error) {
 	return &c, nil
 }
 
-// ReviewStore isolates Layer 2 shop review persistence and summary aggregation.
+// BeanReview represents a Layer 2 living review and brew log for a specific bean/roast.
+type BeanReview struct {
+	ID                   string    `json:"id"`
+	BeanID               string    `json:"bean_id"`
+	UserID               string    `json:"user_id"`
+	Visibility           string    `json:"visibility"`
+	OverallRating        *int      `json:"overall_rating"`
+	WouldBuyAgain        *bool     `json:"would_buy_again"`
+	SensoryAcidity       *int      `json:"sensory_acidity"`
+	SensorySweetness     *int      `json:"sensory_sweetness"`
+	SensoryBody          *int      `json:"sensory_body"`
+	SensoryClarity       *int      `json:"sensory_clarity"`
+	PersonalTastingNotes []string  `json:"personal_tasting_notes"`
+	BrewMethod           *string   `json:"brew_method"`
+	RecipeNotes          *string   `json:"recipe_notes"`
+	PurchasedAtShopID    *string   `json:"purchased_at_shop_id"`
+	RoastDate            *string   `json:"roast_date"`
+	Body                 *string   `json:"body"`
+	Version              int       `json:"version"`
+	CreatedAt            time.Time `json:"created_at"`
+	UpdatedAt            time.Time `json:"updated_at"`
+}
+
+// BeanReviewSummary aggregates public bean reviews (nulls and private rows excluded).
+type BeanReviewSummary struct {
+	ReviewCount      int          `json:"review_count"`
+	OverallRating    CoarseCounts `json:"overall_rating"`
+	WouldBuyAgain    BinaryCounts `json:"would_buy_again"`
+	SensoryAcidity   CoarseCounts `json:"sensory_acidity"`
+	SensorySweetness CoarseCounts `json:"sensory_sweetness"`
+	SensoryBody      CoarseCounts `json:"sensory_body"`
+	SensoryClarity   CoarseCounts `json:"sensory_clarity"`
+}
+
+// MenuItemReview represents a Layer 2 living review for a specific menu offering.
+type MenuItemReview struct {
+	ID              string    `json:"id"`
+	MenuItemID      string    `json:"menu_item_id"`
+	UserID          string    `json:"user_id"`
+	Visibility      string    `json:"visibility"`
+	Rating          *int      `json:"rating"`
+	WouldOrderAgain *bool     `json:"would_order_again"`
+	Body            *string   `json:"body"`
+	Version         int       `json:"version"`
+	CreatedAt       time.Time `json:"created_at"`
+	UpdatedAt       time.Time `json:"updated_at"`
+}
+
+// MenuItemReviewSummary aggregates public menu item reviews (nulls and private rows excluded).
+type MenuItemReviewSummary struct {
+	ReviewCount     int          `json:"review_count"`
+	Rating          CoarseCounts `json:"rating"`
+	WouldOrderAgain BinaryCounts `json:"would_order_again"`
+}
+
+// ReviewStore isolates Layer 2 shop, bean, and menu item review persistence and summaries.
 type ReviewStore interface {
 	UpsertShopReview(ctx context.Context, review *ShopReview) (*ShopReview, error)
 	GetShopReviewByUser(ctx context.Context, shopID, userID string) (*ShopReview, error)
 	ListVisibleShopReviews(ctx context.Context, shopID, viewerUserID string, limit int, cursor *ShopReviewCursor) ([]ShopReview, *ShopReviewCursor, error)
 	DeleteShopReview(ctx context.Context, shopID, userID string) error
 	GetShopReviewSummary(ctx context.Context, shopID string) (ShopReviewSummary, error)
+
+	UpsertBeanReview(ctx context.Context, review *BeanReview) (*BeanReview, error)
+	GetBeanReviewByUser(ctx context.Context, beanID, userID string) (*BeanReview, error)
+	ListVisibleBeanReviews(ctx context.Context, beanID, viewerUserID string, limit int, cursor *ShopReviewCursor) ([]BeanReview, *ShopReviewCursor, error)
+	DeleteBeanReview(ctx context.Context, beanID, userID string) error
+	GetBeanReviewSummary(ctx context.Context, beanID string) (BeanReviewSummary, error)
+
+	UpsertMenuItemReview(ctx context.Context, review *MenuItemReview) (*MenuItemReview, error)
+	GetMenuItemReviewByUser(ctx context.Context, menuItemID, userID string) (*MenuItemReview, error)
+	ListVisibleMenuItemReviews(ctx context.Context, menuItemID, viewerUserID string, limit int, cursor *ShopReviewCursor) ([]MenuItemReview, *ShopReviewCursor, error)
+	DeleteMenuItemReview(ctx context.Context, menuItemID, userID string) error
+	GetMenuItemReviewSummary(ctx context.Context, menuItemID string) (MenuItemReviewSummary, error)
+	GetMenuItemReviewSummariesByShop(ctx context.Context, shopID string) (map[string]MenuItemReviewSummary, error)
+	GetUserMenuItemReviewsByShop(ctx context.Context, shopID, userID string) (map[string]MenuItemReview, error)
 }

@@ -74,11 +74,13 @@ type updateBeanRequest struct {
 }
 
 type beanDetailResponse struct {
-	Bean   *store.Bean      `json:"bean"`
-	Roaster *store.Roaster  `json:"roaster,omitempty"`
-	MyNote any              `json:"my_note"`
-	Photos []photoResponse  `json:"photos"`
-	Shops  []store.ShopBean `json:"shops"`
+	Bean          *store.Bean             `json:"bean"`
+	Roaster       *store.Roaster          `json:"roaster,omitempty"`
+	ReviewSummary store.BeanReviewSummary `json:"review_summary"`
+	MyReview      *store.BeanReview       `json:"my_review"`
+	MyNote        any                     `json:"my_note"`
+	Photos        []photoResponse         `json:"photos"`
+	Shops         []store.ShopBean        `json:"shops"`
 }
 
 type upsertShopBeanRequest struct {
@@ -317,12 +319,31 @@ func (s *Server) handleGetBeanDetail(w http.ResponseWriter, r *http.Request) {
 		shops = []store.ShopBean{}
 	}
 	photos := s.listVisiblePhotos(r.Context(), "bean", bean.ID, user.ID)
+
+	var reviewSummary store.BeanReviewSummary
+	var myReview *store.BeanReview
+	if s.reviews != nil {
+		if sum, err := s.reviews.GetBeanReviewSummary(r.Context(), bean.ID); err == nil {
+			reviewSummary = sum
+		} else {
+			s.logger.Error("load bean review summary failed", "error", err)
+		}
+		mine, err := s.reviews.GetBeanReviewByUser(r.Context(), bean.ID, user.ID)
+		if err == nil {
+			myReview = mine
+		} else if !errors.Is(err, store.ErrNotFound) {
+			s.logger.Error("load caller bean review failed", "error", err)
+		}
+	}
+
 	WriteJSON(w, http.StatusOK, beanDetailResponse{
-		Bean:    bean,
-		Roaster: roaster,
-		MyNote:  nil,
-		Photos:  photos,
-		Shops:   shops,
+		Bean:          bean,
+		Roaster:       roaster,
+		ReviewSummary: reviewSummary,
+		MyReview:      myReview,
+		MyNote:        nil,
+		Photos:        photos,
+		Shops:         shops,
 	})
 }
 
