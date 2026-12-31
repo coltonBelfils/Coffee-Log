@@ -1,0 +1,99 @@
+/* Lists index and list detail; shared card, section and form styles come from the catalog pages */
+
+.list-section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.list-section__title {
+  font-size: var(--text-lg);
+  font-weight: 600;
+  letter-spacing: -0.015em;
+}
+
+/* The whole card is the target; its title link stretches over it. */
+.list-card {
+  position: relative;
+  gap: var(--space-2);
+  transition: border-color var(--transition-fast);
+}
+
+.list-card:hover {
+  border-color: var(--border-strong);
+}
+
+.list-card .catalog-card__title {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.list-card .catalog-card__title::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: var(--radius-md);
+}
+
+.list-card__description {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow-wrap: anywhere;
+  font-size: var(--text-sm);
+  color: var(--ink-secondary);
+}
+
+.list-card__count {
+  flex-shrink: 0;
+  font-size: var(--text-sm);
+  color: var(--ink-secondary);
+  font-variant-numeric: tabular-nums;
+}
+
+.list-detail__heading {
+  overflow-wrap: anywhere;
+}
+
+.list-detail__heading:focus {
+  outline: none;
+}
+
+.list-detail__description {
+  max-width: 65ch;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+  font-size: var(--text-sm);
+  color: var(--ink-secondary);
+}
+
+/* Stays in view so removing something far down a long list doesn't move the page. */
+.list-detail__undo {
+  position: sticky;
+  bottom: calc(var(--tabbar-height) + env(safe-area-inset-bottom, 0px) + var(--space-3));
+  z-index: 5;
+  border-radius: var(--radius-sm);
+  box-shadow: var(--shadow-elevated);
+  overflow-wrap: anywhere;
+}
+
+@media (min-width: 720px) {
+  .list-detail__undo {
+    bottom: var(--space-4);
+  }
+}
+
+/* One short action per row, so it stays beside the name even on a phone. */
+.list-items .catalog-item-row__top {
+  flex-wrap: nowrap;
+}
+
+.list-items .catalog-item-row__main {
+  flex-basis: 0;
+  overflow-wrap: anywhere;
+}
+
+.list-items .detail-chip-list {
+  align-items: center;
+}

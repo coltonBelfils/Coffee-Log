@@ -770,6 +770,15 @@ a.catalog-item-row__title:hover,
 }
 
 @media (min-width: 720px) {
+  /* A long name wraps beside the actions instead of pushing them onto their own line. */
+  .detail-header__main {
+    flex: 1 1 0;
+  }
+
+  .detail-header__actions {
+    flex-shrink: 0;
+  }
+
   .detail-facts-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }

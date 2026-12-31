@@ -1,0 +1,111 @@
+/* Save-to-list popover: a sheet above the tab bar on phones, anchored to its button on desktop */
+
+.save-to-list {
+  position: relative;
+}
+
+.save-to-list__panel {
+  position: fixed;
+  left: var(--space-3);
+  right: var(--space-3);
+  bottom: calc(var(--tabbar-height) + env(safe-area-inset-bottom, 0px) + var(--space-3));
+  z-index: 20;
+  max-height: 60vh;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  background-color: var(--surface-elevated);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-elevated);
+}
+
+/* Focus lands here only so that Tab and screen readers start inside the panel. */
+.save-to-list__panel:focus {
+  outline: none;
+}
+
+.save-to-list__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.save-to-list__title {
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+
+.save-to-list__options {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.save-to-list__option {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: var(--control-height);
+  padding: var(--space-1) var(--space-2);
+  border-radius: var(--radius-sm);
+  font-size: var(--text-sm);
+  cursor: pointer;
+}
+
+.save-to-list__option:hover {
+  background-color: var(--surface-subtle);
+}
+
+.save-to-list__option input {
+  flex-shrink: 0;
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  accent-color: var(--accent);
+}
+
+.save-to-list__name {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.save-to-list__create {
+  display: flex;
+  align-items: flex-end;
+  gap: var(--space-2);
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--border);
+}
+
+.save-to-list__create .ui-field {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.save-to-list__create .ui-button {
+  flex-shrink: 0;
+}
+
+@media (min-width: 720px) {
+  .save-to-list__panel {
+    position: absolute;
+    top: calc(100% + var(--space-2));
+    right: 0;
+    bottom: auto;
+    left: auto;
+    width: 340px;
+    max-height: 420px;
+  }
+
+  .save-to-list--start .save-to-list__panel {
+    right: auto;
+    left: 0;
+  }
+}

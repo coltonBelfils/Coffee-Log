@@ -2,6 +2,7 @@ import { Link, useParams } from "react-router-dom";
 import { ApiProblemError, type ShopReview, type ShopReviewSummary, type User } from "../api/client";
 import { PhotoGallery } from "../components/PhotoGallery";
 import { PrivateNotePanel } from "../components/PrivateNotePanel";
+import { SaveToListControl } from "../components/SaveToListControl";
 import { ShopBeansSection } from "../components/ShopBeansSection";
 import { ShopFactsSection } from "../components/ShopFactsSection";
 import { ShopMenuSection } from "../components/ShopMenuSection";
@@ -286,6 +287,13 @@ export function ShopDetailPage({ currentUser, userCount }: ShopDetailPageProps) 
           </div>
         </div>
         <div className="detail-header__actions">
+          <SaveToListControl
+            targetType="shop"
+            targetId={shop.id}
+            targetName={shop.name}
+            currentUser={currentUser}
+            isMultiUser={isMultiUser}
+          />
           <Link to={`/shops/${shop.id}/edit`} className="ui-button ui-button--secondary">
             Edit facts
           </Link>

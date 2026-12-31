@@ -10,8 +10,9 @@ import { BeanFormPage } from "./pages/BeanFormPage";
 import { BeansLibraryPage } from "./pages/BeansLibraryPage";
 import { BootstrapPage } from "./pages/BootstrapPage";
 import { ExplorePage } from "./pages/ExplorePage";
+import { ListDetailPage } from "./pages/ListDetailPage";
+import { ListsPage } from "./pages/ListsPage";
 import { LoginPage } from "./pages/LoginPage";
-import { PlaceholderPage } from "./pages/PlaceholderPage";
 import { RegisterPage } from "./pages/RegisterPage";
 import { RoasterDetailPage } from "./pages/RoasterDetailPage";
 import { RoasterFormPage } from "./pages/RoasterFormPage";
@@ -151,12 +152,13 @@ export function AppRoutes() {
         <Route
           path="/lists"
           element={
-            <PlaceholderPage
-              title="Lists"
-              subtitle="Personal collections and saved shops."
-              cardTitle="Phase 4 coming up"
-              description="Custom lists, offline PWA caching, and multi-user observation summaries arrive in Phase 4."
-            />
+            <ListsPage currentUser={user} userCount={statusQuery.data?.user_count ?? 1} />
+          }
+        />
+        <Route
+          path="/lists/:listId"
+          element={
+            <ListDetailPage currentUser={user} userCount={statusQuery.data?.user_count ?? 1} />
           }
         />
         <Route

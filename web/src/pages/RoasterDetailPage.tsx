@@ -3,6 +3,7 @@ import { Link, useParams } from "react-router-dom";
 import { ApiProblemError, type PhotoCategory, type User } from "../api/client";
 import { PhotoGallery } from "../components/PhotoGallery";
 import { PrivateNotePanel } from "../components/PrivateNotePanel";
+import { SaveToListControl } from "../components/SaveToListControl";
 import { Button } from "../components/ui/Button";
 import { Card } from "../components/ui/Card";
 import { Notice } from "../components/ui/Notice";
@@ -122,6 +123,13 @@ export function RoasterDetailPage({ currentUser, userCount = 1 }: RoasterDetailP
           {location ? <p className="page-subtitle">{location}</p> : null}
         </div>
         <div className="detail-header__actions">
+          <SaveToListControl
+            targetType="roaster"
+            targetId={roaster.id}
+            targetName={roaster.name}
+            currentUser={currentUser}
+            isMultiUser={userCount > 1}
+          />
           <Link to={`/roasters/${roaster.id}/edit`} className="ui-button ui-button--secondary">
             Edit roaster
           </Link>

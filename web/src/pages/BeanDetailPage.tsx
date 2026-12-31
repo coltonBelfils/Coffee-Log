@@ -10,6 +10,7 @@ import {
 import { BeanReviewForm } from "../components/BeanReviewForm";
 import { PhotoGallery } from "../components/PhotoGallery";
 import { PrivateNotePanel } from "../components/PrivateNotePanel";
+import { SaveToListControl } from "../components/SaveToListControl";
 import { Button } from "../components/ui/Button";
 import { Card } from "../components/ui/Card";
 import { Notice } from "../components/ui/Notice";
@@ -246,6 +247,13 @@ export function BeanDetailPage({ currentUser, userCount }: BeanDetailPageProps) 
           </div>
         </div>
         <div className="detail-header__actions">
+          <SaveToListControl
+            targetType="bean"
+            targetId={bean.id}
+            targetName={bean.name}
+            currentUser={currentUser}
+            isMultiUser={isMultiUser}
+          />
           <Link to={`/beans/${bean.id}/edit`} className="ui-button ui-button--secondary">
             Edit bean
           </Link>

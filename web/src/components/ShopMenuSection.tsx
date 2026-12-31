@@ -36,6 +36,7 @@ import {
   type MenuAvailability,
 } from "../state/menu";
 import { PrivateNotePanel } from "./PrivateNotePanel";
+import { SaveToListControl } from "./SaveToListControl";
 import { BinaryRatingControl } from "./ui/BinaryRatingControl";
 import { Button } from "./ui/Button";
 import { CoarseRatingControl, type CoarseValue } from "./ui/CoarseRatingControl";
@@ -241,6 +242,15 @@ function MenuItemDrawer({
       {item.description?.trim() ? (
         <p className="detail-muted">{item.description.trim()}</p>
       ) : null}
+
+      <SaveToListControl
+        targetType="menu_item"
+        targetId={item.id}
+        targetName={item.name}
+        currentUser={currentUser}
+        isMultiUser={isMultiUser}
+        align="start"
+      />
 
       {isMultiUser && effectiveSummary && effectiveSummary.review_count > 0 ? (
         <div className="menu-summary-box">
